@@ -1,5 +1,5 @@
 from vn30_report.ai_summary import GeminiSummarizer, build_prompt
-from vn30_report.models import FundamentalSnapshot, ScoreResult
+from vn30_report.models import FundamentalSnapshot, NewsItem, ScoreResult
 
 
 def test_prompt_contains_only_grounded_metrics_and_prohibits_invented_advice() -> None:
@@ -9,12 +9,17 @@ def test_prompt_contains_only_grounded_metrics_and_prohibits_invented_advice() -
         "non_financial",
         "2026-Q2",
         {"roe": 0.25, "pe": 17.0},
+        latest_price=105.0,
+        price_change_percent=0.05,
+        news=(NewsItem("Kết quả kinh doanh mới", "2026-08-18", "https://example.com"),),
     )
 
     prompt = build_prompt([ScoreResult(snapshot, 75.0, 0.8)])
 
     assert '"symbol": "FPT"' in prompt
     assert '"pe": 17.0' in prompt
+    assert '"latest_price": 105.0' in prompt
+    assert "Kết quả kinh doanh mới" in prompt
     assert "không được tự thêm số liệu" in prompt
     assert "không đưa ra giá mục tiêu" in prompt
 

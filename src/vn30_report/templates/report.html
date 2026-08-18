@@ -39,6 +39,15 @@
             </tr>
           </table>
 
+          {% if result.snapshot.latest_price is not none %}
+          <p style="margin:12px 0;font:14px/1.5 Arial,sans-serif;color:#38463e;">
+            <strong>Giá gần nhất:</strong> {{ '%.2f'|format(result.snapshot.latest_price) }}
+            {% if result.snapshot.price_change_percent is not none %}
+            · {{ '%+.1f%%'|format(result.snapshot.price_change_percent * 100) }} so với phiên trước
+            {% endif %}
+          </p>
+          {% endif %}
+
           <table role="presentation" style="width:100%;margin:15px 0;border-collapse:collapse;font:13px Arial,sans-serif;">
             {% for name, value in result.snapshot.metrics.items() if value is not none %}
             <tr>
@@ -53,6 +62,17 @@
           <p style="font-size:15px;line-height:1.6;"><strong>Luận điểm:</strong> {{ company.thesis }}</p>
           <p style="font:14px/1.55 Arial,sans-serif;"><strong>Điểm tích cực:</strong> {{ company.positives|join('; ') }}</p>
           <p style="font:14px/1.55 Arial,sans-serif;"><strong>Rủi ro:</strong> {{ company.risks|join('; ') }}</p>
+          {% endif %}
+
+          {% if result.snapshot.news %}
+          <div style="margin-top:14px;">
+            <strong style="font:14px Arial,sans-serif;">Tin gần đây</strong>
+            <ul style="margin:7px 0 0;padding-left:20px;font:13px/1.55 Arial,sans-serif;color:#38463e;">
+              {% for item in result.snapshot.news %}
+              <li>{{ item.title }}{% if item.published_at %} · {{ item.published_at }}{% endif %}</li>
+              {% endfor %}
+            </ul>
+          </div>
           {% endif %}
 
           {% for warning in result.snapshot.warnings %}

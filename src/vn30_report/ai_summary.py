@@ -14,11 +14,21 @@ def build_prompt(candidates: list[ScoreResult]) -> str:
             "source": result.snapshot.source,
             "score": result.total_score,
             "coverage": result.coverage,
+            "latest_price": result.snapshot.latest_price,
+            "price_change_percent": result.snapshot.price_change_percent,
             "metrics": {
                 name: value
                 for name, value in result.snapshot.metrics.items()
                 if value is not None
             },
+            "recent_news": [
+              {
+                "title": item.title,
+                "published_at": item.published_at,
+                "url": item.url,
+              }
+              for item in result.snapshot.news
+            ],
             "warnings": list(result.snapshot.warnings),
         }
         for result in candidates

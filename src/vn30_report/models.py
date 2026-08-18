@@ -5,6 +5,13 @@ CompanyType = Literal["bank", "non_financial"]
 
 
 @dataclass(frozen=True)
+class NewsItem:
+    title: str
+    published_at: str | None = None
+    url: str | None = None
+
+
+@dataclass(frozen=True)
 class FundamentalSnapshot:
     symbol: str
     company_name: str
@@ -13,6 +20,9 @@ class FundamentalSnapshot:
     metrics: dict[str, float | None]
     source: str = "vnstock"
     warnings: tuple[str, ...] = ()
+    latest_price: float | None = None
+    price_change_percent: float | None = None
+    news: tuple[NewsItem, ...] = ()
 
 
 @dataclass(frozen=True)

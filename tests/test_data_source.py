@@ -42,6 +42,38 @@ def test_build_snapshot_calculates_metrics_from_standardized_frames() -> None:
     assert snapshot.metrics["pe"] == 17.0
 
 
+def test_build_snapshot_includes_latest_price_change_and_recent_news() -> None:
+    history = pd.DataFrame(
+        [
+            {"time": "2026-08-17", "close": 100.0},
+            {"time": "2026-08-18", "close": 105.0},
+        ]
+    )
+    news = pd.DataFrame(
+        [
+            {"title": "Tin mới nhất", "publish_date": "2026-08-18", "url": "https://example.com/1"},
+            {"title": "Tin thứ hai", "publish_date": "2026-08-17", "url": "https://example.com/2"},
+            {"title": "Tin cũ", "publish_date": "2026-08-16", "url": "https://example.com/3"},
+        ]
+    )
+
+    snapshot = build_snapshot(
+        symbol="FPT",
+        company_name="FPT",
+        company_type="non_financial",
+        ratios=frame({}),
+        income=frame({}),
+        balance=frame({}),
+        cash_flow=frame({}),
+        price_history=history,
+        news=news,
+    )
+
+    assert snapshot.latest_price == 105.0
+    assert snapshot.price_change_percent == pytest.approx(0.05)
+    assert [item.title for item in snapshot.news] == ["Tin mới nhất", "Tin thứ hai"]
+
+
 def test_vnstock_source_collects_index_members_and_financial_reports() -> None:
     income = frame({"revenue": (100.0, 120.0), "net_profit": (15.0, 18.0)})
     reports = {
@@ -73,6 +105,52 @@ def test_vnstock_source_collects_index_members_and_financial_reports() -> None:
     assert not collection.errors
     assert collection.snapshots[0].symbol == "FPT"
     assert collection.snapshots[0].company_name == "FPT Corporation"
+
+
+def test_vnstock_source_enriches_snapshot_with_market_history_and_news() -> None:
+    empty = frame({})
+
+    class EquityFundamental:
+        def __getattr__(self, _name: str):
+            return lambda **_kwargs: empty
+
+    class Fundamental:
+        def equity(self, _symbol: str) -> EquityFundamental:
+            return EquityFundamental()
+
+    class EquityMarket:
+        def ohlcv(self, **_kwargs):
+            return pd.DataFrame(
+                [
+                    {"time": "2026-08-17", "close": 100},
+                    {"time": "2026-08-18", "close": 105},
+                ]
+            )
+
+    class Market:
+        def equity(self, _symbol: str) -> EquityMarket:
+            return EquityMarket()
+
+    class Company:
+        def news(self):
+            return pd.DataFrame([{"title": "Kết quả kinh doanh mới", "publish_date": "2026-08-18"}])
+
+    class Index:
+        def members(self, **_kwargs):
+            return pd.DataFrame([{"symbol": "FPT"}])
+
+    class Reference:
+        index = Index()
+
+        def company(self, _symbol: str) -> Company:
+            return Company()
+
+    collection = VnstockDataSource(
+        reference=Reference(), fundamental=Fundamental(), market=Market()
+    ).collect()
+
+    assert collection.snapshots[0].latest_price == 105
+    assert collection.snapshots[0].news[0].title == "Kết quả kinh doanh mới"
 
 
 def test_vnstock_source_uses_configured_fallback_when_index_lookup_fails() -> None:

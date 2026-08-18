@@ -6,6 +6,7 @@ Project lấy báo cáo tài chính của các mã VN30 qua `vnstock`, chấm đ
 
 - Thành phần VN30 được lấy động; danh sách trong `config/report.toml` chỉ là fallback.
 - Doanh nghiệp thường và ngân hàng dùng bộ tiêu chí khác nhau.
+- Giá đóng cửa gần nhất và tối đa hai tin doanh nghiệp được hiển thị làm ngữ cảnh, không cộng vào điểm cơ bản.
 - Chỉ chọn tối đa 5 mã có điểm từ 60 và độ phủ dữ liệu từ 70%.
 - Gemini chỉ diễn giải JSON đã chuẩn hóa, không được thêm số liệu, giá mục tiêu hoặc lệnh mua/bán.
 - Nếu Gemini lỗi, báo cáo định lượng vẫn được tạo và ghi rõ phần AI không khả dụng.

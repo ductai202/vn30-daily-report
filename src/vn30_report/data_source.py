@@ -4,7 +4,7 @@ from typing import Any
 
 import pandas as pd
 
-from vn30_report.models import CompanyType, FundamentalSnapshot
+from vn30_report.models import CompanyType, FundamentalSnapshot, NewsItem
 
 METADATA_COLUMNS = {"item", "item_en", "item_id", "unit", "levels", "row_number"}
 BANK_SYMBOLS = {
@@ -82,6 +82,68 @@ def _percentage(value: float | None) -> float | None:
     return value / 100.0 if abs(value) > 1.5 else value
 
 
+def _market_context(price_history: pd.DataFrame | None) -> tuple[float | None, float | None]:
+    if price_history is None or price_history.empty or "close" not in price_history.columns:
+        return None, None
+    history = price_history.copy()
+    if "time" in history.columns:
+        history = history.sort_values("time")
+    closes = pd.to_numeric(history["close"], errors="coerce").dropna()
+    if closes.empty:
+        return None, None
+    latest = float(closes.iloc[-1])
+    change = _ratio(latest, float(closes.iloc[-2])) - 1.0 if len(closes) >= 2 else None
+    return latest, change
+
+
+def _news_items(news: pd.DataFrame | None, limit: int = 2) -> tuple[NewsItem, ...]:
+    if news is None or news.empty:
+        return ()
+    title_column = next(
+        (
+            column
+            for column in ("title", "headline", "news_title", "name")
+            if column in news.columns
+        ),
+        None,
+    )
+    if title_column is None:
+        return ()
+    date_column = next(
+        (
+            column
+            for column in ("publish_date", "published_at", "date", "time")
+            if column in news.columns
+        ),
+        None,
+    )
+    url_column = next(
+        (column for column in ("url", "link", "news_url") if column in news.columns),
+        None,
+    )
+    rows = news.copy()
+    if date_column:
+        rows = rows.sort_values(date_column, ascending=False)
+    items: list[NewsItem] = []
+    for _, row in rows.iterrows():
+        if pd.isna(row[title_column]):
+            continue
+        items.append(
+            NewsItem(
+                title=str(row[title_column]),
+                published_at=(
+                    str(row[date_column])
+                    if date_column and pd.notna(row[date_column])
+                    else None
+                ),
+                url=str(row[url_column]) if url_column and pd.notna(row[url_column]) else None,
+            )
+        )
+        if len(items) == limit:
+            break
+    return tuple(items)
+
+
 def build_snapshot(
     *,
     symbol: str,
@@ -91,6 +153,8 @@ def build_snapshot(
     income: pd.DataFrame,
     balance: pd.DataFrame,
     cash_flow: pd.DataFrame,
+    price_history: pd.DataFrame | None = None,
+    news: pd.DataFrame | None = None,
 ) -> FundamentalSnapshot:
     revenue = _latest(income, "revenue", "operating_income", "net_revenue")
     net_profit = _latest(income, "net_profit", "net_profit_after_tax")
@@ -141,6 +205,7 @@ def build_snapshot(
     as_of = all_periods[-1] if all_periods else "unknown"
     missing = tuple(name for name, value in metrics.items() if value is None)
     warnings = (f"Missing metrics: {', '.join(missing)}",) if missing else ()
+    latest_price, price_change_percent = _market_context(price_history)
     return FundamentalSnapshot(
         symbol=symbol.upper(),
         company_name=company_name,
@@ -148,6 +213,9 @@ def build_snapshot(
         as_of=as_of,
         metrics=metrics,
         warnings=warnings,
+        latest_price=latest_price,
+        price_change_percent=price_change_percent,
+        news=_news_items(news),
     )
 
 
@@ -157,15 +225,22 @@ class VnstockDataSource:
         *,
         reference: Any | None = None,
         fundamental: Any | None = None,
+        market: Any | None = None,
         fallback_symbols: tuple[str, ...] = (),
     ) -> None:
+        use_production_clients = reference is None and fundamental is None
         if reference is None or fundamental is None:
             from vnstock import Fundamental, Reference
 
             reference = reference or Reference()
             fundamental = fundamental or Fundamental()
+        if market is None and use_production_clients:
+            from vnstock import Market
+
+            market = Market()
         self.reference = reference
         self.fundamental = fundamental
+        self.market = market
         self.fallback_symbols = fallback_symbols
 
     def _members(self) -> list[tuple[str, str]]:
@@ -207,6 +282,21 @@ class VnstockDataSource:
                 frames[report_name] = pd.DataFrame(columns=["item_id"])
                 report_errors.append(f"{report_name}: {type(exc).__name__}: {exc}")
 
+        price_history: pd.DataFrame | None = None
+        if self.market is not None:
+            try:
+                price_history = self.market.equity(symbol).ohlcv(count=2)
+            except Exception as exc:
+                report_errors.append(f"price_history: {type(exc).__name__}: {exc}")
+
+        news: pd.DataFrame | None = None
+        try:
+            news = self.reference.company(symbol).news()
+        except (AttributeError, TypeError):
+            pass
+        except Exception as exc:
+            report_errors.append(f"news: {type(exc).__name__}: {exc}")
+
         snapshot = build_snapshot(
             symbol=symbol,
             company_name=company_name,
@@ -215,6 +305,8 @@ class VnstockDataSource:
             income=frames["income_statement"],
             balance=frames["balance_sheet"],
             cash_flow=frames["cash_flow"],
+            price_history=price_history,
+            news=news,
         )
         return replace(snapshot, warnings=snapshot.warnings + tuple(report_errors))
 
