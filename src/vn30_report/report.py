@@ -1,0 +1,61 @@
+from datetime import datetime
+from pathlib import Path
+
+from jinja2 import Environment, FileSystemLoader, select_autoescape
+
+from vn30_report.models import ReportNarrative, ScoreResult
+
+PERCENT_METRICS = {
+    "revenue_growth",
+    "profit_growth",
+    "roe",
+    "net_margin",
+    "net_interest_margin",
+    "non_performing_loan_ratio",
+}
+METRIC_LABELS = {
+    "revenue_growth": "Tăng trưởng doanh thu",
+    "profit_growth": "Tăng trưởng lợi nhuận",
+    "roe": "ROE",
+    "net_margin": "Biên lợi nhuận ròng",
+    "operating_cash_flow_to_profit": "Dòng tiền HĐKD / Lợi nhuận",
+    "debt_to_equity": "Nợ / Vốn chủ",
+    "current_ratio": "Thanh toán hiện hành",
+    "pe": "P/E",
+    "pb": "P/B",
+    "net_interest_margin": "NIM",
+    "non_performing_loan_ratio": "Nợ xấu",
+    "loan_loss_reserve_ratio": "Bao phủ nợ xấu",
+}
+
+
+def _format_metric(value: float | None, name: str) -> str:
+    if value is None:
+        return "N/A"
+    if name in PERCENT_METRICS:
+        return f"{value * 100:.1f}%"
+    return f"{value:.2f}x"
+
+
+def render_report(
+    candidates: list[ScoreResult],
+    narrative: ReportNarrative,
+    *,
+    collection_errors: tuple[str, ...],
+    generated_at: datetime,
+) -> str:
+    environment = Environment(
+        loader=FileSystemLoader(Path(__file__).parent / "templates"),
+        autoescape=select_autoescape(("html", "xml")),
+    )
+    environment.filters["metric"] = _format_metric
+    environment.filters["metric_label"] = lambda name: METRIC_LABELS.get(name, name)
+    template = environment.get_template("report.html")
+    narratives = {company.symbol: company for company in narrative.companies}
+    return template.render(
+        candidates=candidates,
+        narrative=narrative,
+        narratives=narratives,
+        collection_errors=collection_errors,
+        generated_at=generated_at,
+    )

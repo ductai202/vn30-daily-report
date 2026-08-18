@@ -1,0 +1,12 @@
+[report]
+minimum_score = 60
+minimum_coverage = 0.7
+limit = 5
+gemini_model = "gemini-2.5-flash-lite"
+
+# Chỉ dùng khi endpoint thành phần VN30 tạm thời không khả dụng.
+fallback_symbols = [
+    "ACB", "BCM", "BID", "BVH", "CTG", "FPT", "GAS", "GVR", "HDB", "HPG",
+    "LPB", "MBB", "MSN", "MWG", "PLX", "SAB", "SHB", "SSB", "SSI", "STB",
+    "TCB", "VCB", "VHM", "VIB", "VIC", "VJC", "VNM", "VPB", "VRE", "POW",
+]

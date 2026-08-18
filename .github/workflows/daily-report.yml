@@ -1,0 +1,50 @@
+name: Daily VN30 report
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "55 7 * * *"
+      timezone: "Asia/Ho_Chi_Minh"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-vn30-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      VNSTOCK_API_KEY: ${{ secrets.VNSTOCK_API_KEY }}
+      GMAIL_USERNAME: ${{ secrets.GMAIL_USERNAME }}
+      GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+      REPORT_RECIPIENT: ${{ secrets.REPORT_RECIPIENT }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install application
+        run: python -m pip install .
+
+      - name: Generate and send report
+        run: python -m vn30_report.main --output reports/latest.html --send
+
+      - name: Upload generated report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vn30-report-${{ github.run_id }}
+          path: reports/latest.html
+          if-no-files-found: ignore
+          retention-days: 14

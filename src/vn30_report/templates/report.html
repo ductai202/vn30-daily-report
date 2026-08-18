@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Báo cáo VN30</title>
+</head>
+<body style="margin:0;background:#f3f5f4;color:#17201b;font-family:Georgia,'Times New Roman',serif;">
+  <div style="max-width:760px;margin:0 auto;background:#ffffff;">
+    <header style="padding:28px 32px;background:#123c2b;color:#ffffff;border-bottom:5px solid #e9b949;">
+      <div style="font:700 13px Arial,sans-serif;letter-spacing:0;text-transform:uppercase;color:#f4d77d;">Theo dõi phân tích cơ bản</div>
+      <h1 style="margin:8px 0 4px;font-size:30px;line-height:1.2;letter-spacing:0;">Báo cáo VN30 hằng ngày</h1>
+      <div style="font:14px Arial,sans-serif;color:#dce9e2;">{{ generated_at.strftime('%d/%m/%Y %H:%M') }} · Asia/Ho_Chi_Minh</div>
+    </header>
+
+    <main style="padding:28px 32px;">
+      {% if narrative.warning %}
+      <div style="padding:12px 14px;margin-bottom:20px;border-left:4px solid #b7791f;background:#fff8e6;font:14px/1.5 Arial,sans-serif;">{{ narrative.warning }}</div>
+      {% endif %}
+
+      <section style="margin-bottom:28px;">
+        <h2 style="margin:0 0 10px;font-size:20px;letter-spacing:0;">Tổng quan</h2>
+        <p style="margin:0;font-size:16px;line-height:1.65;">{{ narrative.overview }}</p>
+      </section>
+
+      {% if candidates %}
+        {% for result in candidates %}
+        <section style="padding:20px 0;border-top:1px solid #d9e1dc;">
+          <table role="presentation" style="width:100%;border-collapse:collapse;">
+            <tr>
+              <td>
+                <h2 style="margin:0;font-size:23px;letter-spacing:0;">{{ result.snapshot.symbol }}</h2>
+                <div style="margin-top:3px;font:14px Arial,sans-serif;color:#526058;">{{ result.snapshot.company_name }} · Kỳ {{ result.snapshot.as_of }}</div>
+              </td>
+              <td style="text-align:right;vertical-align:top;">
+                <strong style="font:700 23px Arial,sans-serif;color:#166534;">{{ result.total_score }}</strong>
+                <div style="font:12px Arial,sans-serif;color:#66736b;">độ phủ {{ '%.0f'|format(result.coverage * 100) }}%</div>
+              </td>
+            </tr>
+          </table>
+
+          <table role="presentation" style="width:100%;margin:15px 0;border-collapse:collapse;font:13px Arial,sans-serif;">
+            {% for name, value in result.snapshot.metrics.items() if value is not none %}
+            <tr>
+              <td style="padding:7px 8px;border-bottom:1px solid #edf0ee;color:#526058;">{{ name|metric_label }}</td>
+              <td style="padding:7px 8px;border-bottom:1px solid #edf0ee;text-align:right;font-weight:700;">{{ value|metric(name) }}</td>
+            </tr>
+            {% endfor %}
+          </table>
+
+          {% set company = narratives.get(result.snapshot.symbol) %}
+          {% if company %}
+          <p style="font-size:15px;line-height:1.6;"><strong>Luận điểm:</strong> {{ company.thesis }}</p>
+          <p style="font:14px/1.55 Arial,sans-serif;"><strong>Điểm tích cực:</strong> {{ company.positives|join('; ') }}</p>
+          <p style="font:14px/1.55 Arial,sans-serif;"><strong>Rủi ro:</strong> {{ company.risks|join('; ') }}</p>
+          {% endif %}
+
+          {% for warning in result.snapshot.warnings %}
+          <p style="font:12px/1.5 Arial,sans-serif;color:#8a4b12;">{{ warning }}</p>
+          {% endfor %}
+        </section>
+        {% endfor %}
+      {% else %}
+      <p style="padding:16px;background:#f7f8f7;font:14px/1.5 Arial,sans-serif;">Hôm nay không có mã nào đồng thời đạt ngưỡng điểm và độ phủ dữ liệu.</p>
+      {% endif %}
+
+      {% if collection_errors %}
+      <section style="margin-top:24px;padding-top:16px;border-top:1px solid #d9e1dc;">
+        <h2 style="font-size:16px;letter-spacing:0;">Lỗi thu thập dữ liệu</h2>
+        <ul style="padding-left:20px;font:12px/1.5 Consolas,monospace;color:#7f1d1d;">
+          {% for error in collection_errors %}<li>{{ error }}</li>{% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+    </main>
+
+    <footer style="padding:20px 32px;background:#eef2ef;font:12px/1.55 Arial,sans-serif;color:#59665e;">
+      Dữ liệu do vnstock tổng hợp từ nguồn công khai và có thể thiếu, chậm hoặc sai lệch.
+      Báo cáo phục vụ nghiên cứu cá nhân, không phải khuyến nghị đầu tư hay cam kết lợi nhuận.
+    </footer>
+  </div>
+</body>
+</html>
