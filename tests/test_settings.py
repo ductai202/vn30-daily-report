@@ -24,3 +24,11 @@ fallback_symbols = ["FPT", "VCB"]
     assert settings.limit == 4
     assert settings.gemini_model == "test-model"
     assert settings.fallback_symbols == ("FPT", "VCB")
+
+
+def test_production_settings_use_current_gemini_model() -> None:
+    config = Path(__file__).parents[1] / "config" / "report.toml"
+
+    settings = load_settings(config)
+
+    assert settings.gemini_model == "gemini-3.5-flash-lite"

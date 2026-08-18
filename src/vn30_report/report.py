@@ -12,10 +12,11 @@ PERCENT_METRICS = {
     "net_margin",
     "net_interest_margin",
     "non_performing_loan_ratio",
+    "loan_loss_reserve_ratio",
 }
 METRIC_LABELS = {
-    "revenue_growth": "Tăng trưởng doanh thu",
-    "profit_growth": "Tăng trưởng lợi nhuận",
+    "revenue_growth": "Tăng trưởng doanh thu (YoY)",
+    "profit_growth": "Tăng trưởng lợi nhuận (YoY)",
     "roe": "ROE",
     "net_margin": "Biên lợi nhuận ròng",
     "operating_cash_flow_to_profit": "Dòng tiền HĐKD / Lợi nhuận",

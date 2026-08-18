@@ -7,6 +7,7 @@ Project lấy báo cáo tài chính của các mã VN30 qua `vnstock`, chấm đ
 - Thành phần VN30 được lấy động; danh sách trong `config/report.toml` chỉ là fallback.
 - Doanh nghiệp thường và ngân hàng dùng bộ tiêu chí khác nhau.
 - Giá đóng cửa gần nhất và tối đa hai tin doanh nghiệp được hiển thị làm ngữ cảnh, không cộng vào điểm cơ bản.
+- Năm và quý được đọc động từ dữ liệu; tăng trưởng chỉ so cùng kỳ năm trước (YoY), không so hai quý liền nhau. Nếu nguồn chưa có kỳ đối chiếu thì chỉ số để `N/A`.
 - Chỉ chọn tối đa 5 mã có điểm từ 60 và độ phủ dữ liệu từ 70%.
 - Nếu không mã nào đạt bộ lọc, hệ thống chọn luân phiên một mã còn dữ liệu thật làm tiêu điểm tham khảo và ghi rõ mã đó không đạt chuẩn.
 - Email hiển thị số mã thiếu dữ liệu, số mã dưới ngưỡng điểm và độ phủ trung bình để phân biệt lỗi nguồn với bộ lọc quá chặt.
@@ -22,7 +23,7 @@ Project lấy báo cáo tài chính của các mã VN30 qua `vnstock`, chấm đ
 2. Đăng nhập tài khoản Google và chọn **Create API key**.
 3. Lưu giá trị này để tạo secret `GEMINI_API_KEY`.
 
-Model mặc định là `gemini-2.5-flash-lite`. Có thể đổi `gemini_model` trong `config/report.toml` nếu model đó không còn thuộc free tier.
+Model mặc định là `gemini-3.5-flash-lite`. Có thể đổi `gemini_model` trong `config/report.toml` nếu model đó không còn thuộc free tier.
 
 ### Vnstock API key
 

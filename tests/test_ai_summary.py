@@ -2,6 +2,14 @@ from vn30_report.ai_summary import GeminiSummarizer, build_prompt
 from vn30_report.models import FundamentalSnapshot, NewsItem, ScoreResult
 
 
+def test_gemini_summarizer_defaults_to_current_model() -> None:
+    client = type("Client", (), {"models": object()})()
+
+    summarizer = GeminiSummarizer(client=client)
+
+    assert summarizer.model == "gemini-3.5-flash-lite"
+
+
 def test_prompt_contains_only_grounded_metrics_and_prohibits_invented_advice() -> None:
     snapshot = FundamentalSnapshot(
         "FPT",

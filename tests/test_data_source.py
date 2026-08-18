@@ -7,11 +7,11 @@ from vn30_report.data_source import VnstockDataSource, build_snapshot
 def frame(rows: dict[str, tuple[float, float]]) -> pd.DataFrame:
     result = pd.DataFrame(
         [
-            {"item_id": item_id, "2026-Q1": values[0], "2026-Q2": values[1]}
+            {"item_id": item_id, "2025-Q2": values[0], "2026-Q2": values[1]}
             for item_id, values in rows.items()
         ]
     )
-    result.attrs["periods"] = ["2026-Q1", "2026-Q2"]
+    result.attrs["periods"] = ["2025-Q2", "2026-Q2"]
     return result
 
 
@@ -22,8 +22,8 @@ def test_build_snapshot_calculates_metrics_from_standardized_frames() -> None:
         company_type="non_financial",
         ratios=frame(
             {
-                "roe": (0.22, 0.25),
-                "net_margin": (0.14, 0.15),
+                "roe": (22.0, 25.0),
+                "net_margin": (14.0, 15.0),
                 "debt_to_equity": (0.5, 0.45),
                 "current_ratio": (1.6, 1.7),
                 "pe_ratio": (18.0, 17.0),
@@ -40,6 +40,55 @@ def test_build_snapshot_calculates_metrics_from_standardized_frames() -> None:
     assert snapshot.metrics["profit_growth"] == pytest.approx(0.2)
     assert snapshot.metrics["operating_cash_flow_to_profit"] == pytest.approx(1.1)
     assert snapshot.metrics["pe"] == 17.0
+
+
+def test_bank_percentage_ratios_use_percentage_point_units() -> None:
+    snapshot = build_snapshot(
+        symbol="SSB",
+        company_name="SSB",
+        company_type="bank",
+        ratios=frame(
+            {
+                "roe": (1.8, 1.9),
+                "net_interest_margin": (0.61, 0.64),
+                "non_performing_loan_ratio": (1.9, 2.1),
+                "loan_loss_reserve_ratio": (82.0, 78.0),
+            }
+        ),
+        income=frame({}),
+        balance=frame({}),
+        cash_flow=frame({}),
+    )
+
+    assert snapshot.metrics["roe"] == pytest.approx(0.019)
+    assert snapshot.metrics["net_interest_margin"] == pytest.approx(0.0064)
+    assert snapshot.metrics["non_performing_loan_ratio"] == pytest.approx(0.021)
+    assert snapshot.metrics["loan_loss_reserve_ratio"] == pytest.approx(0.78)
+    assert all("net_margin" not in warning for warning in snapshot.warnings)
+    assert all("current_ratio" not in warning for warning in snapshot.warnings)
+
+
+def test_growth_is_unavailable_without_same_quarter_last_year() -> None:
+    income = pd.DataFrame(
+        [
+            {"item_id": "revenue", "2026-Q1": 100.0, "2026-Q2": 120.0},
+            {"item_id": "net_profit", "2026-Q1": 10.0, "2026-Q2": 15.0},
+        ]
+    )
+    income.attrs["periods"] = ["2026-Q1", "2026-Q2"]
+
+    snapshot = build_snapshot(
+        symbol="FPT",
+        company_name="FPT",
+        company_type="non_financial",
+        ratios=frame({}),
+        income=income,
+        balance=frame({}),
+        cash_flow=frame({}),
+    )
+
+    assert snapshot.metrics["revenue_growth"] is None
+    assert snapshot.metrics["profit_growth"] is None
 
 
 def test_build_snapshot_includes_latest_price_change_and_recent_news() -> None:

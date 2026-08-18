@@ -36,6 +36,11 @@ BANK_RULES = {
 }
 
 
+def required_metric_names(company_type: str) -> tuple[str, ...]:
+    rules = BANK_RULES if company_type == "bank" else NON_FINANCIAL_RULES
+    return tuple(rules)
+
+
 def _metric_score(value: float, rule: MetricRule) -> float:
     if rule.direction == "higher":
         position = (value - rule.weak) / (rule.strong - rule.weak)

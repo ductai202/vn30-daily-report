@@ -68,7 +68,7 @@ class GeminiSummarizer:
     self,
     *,
     api_key: str | None = None,
-    model: str = "gemini-2.5-flash-lite",
+    model: str = "gemini-3.5-flash-lite",
     client: Any | None = None,
   ) -> None:
     if client is None:

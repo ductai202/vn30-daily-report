@@ -5,6 +5,7 @@ from typing import Any
 import pandas as pd
 
 from vn30_report.models import CompanyType, FundamentalSnapshot, NewsItem
+from vn30_report.scoring import required_metric_names
 
 METADATA_COLUMNS = {"item", "item_en", "item_id", "unit", "levels", "row_number"}
 BANK_SYMBOLS = {
@@ -65,9 +66,17 @@ def _latest(frame: pd.DataFrame, *aliases: str) -> float | None:
 
 def _growth(frame: pd.DataFrame, *aliases: str) -> float | None:
     values = _series(frame, aliases)
-    if len(values) < 2 or values[-2][1] == 0:
+    if not values:
         return None
-    return values[-1][1] / values[-2][1] - 1.0
+    latest_period, latest_value = values[-1]
+    match = re.fullmatch(r"(\d{4})(-Q\d)?", latest_period)
+    if not match:
+        return None
+    prior_period = f"{int(match.group(1)) - 1}{match.group(2) or ''}"
+    prior_value = next((value for period, value in values if period == prior_period), None)
+    if prior_value in (None, 0):
+        return None
+    return latest_value / prior_value - 1.0
 
 
 def _ratio(numerator: float | None, denominator: float | None) -> float | None:
@@ -76,10 +85,10 @@ def _ratio(numerator: float | None, denominator: float | None) -> float | None:
     return numerator / denominator
 
 
-def _percentage(value: float | None) -> float | None:
+def _percentage_points(value: float | None) -> float | None:
     if value is None:
         return None
-    return value / 100.0 if abs(value) > 1.5 else value
+    return value / 100.0
 
 
 def _market_context(price_history: pd.DataFrame | None) -> tuple[float | None, float | None]:
@@ -169,8 +178,10 @@ def build_snapshot(
     metrics: dict[str, float | None] = {
         "revenue_growth": _growth(income, "revenue", "operating_income", "net_revenue"),
         "profit_growth": _growth(income, "net_profit", "net_profit_after_tax"),
-        "roe": _percentage(_latest(ratios, "roe")),
-        "net_margin": _percentage(_latest(ratios, "net_margin", "net_profit_margin"))
+        "roe": _percentage_points(_latest(ratios, "roe")),
+        "net_margin": _percentage_points(
+            _latest(ratios, "net_margin", "net_profit_margin")
+        )
         or _ratio(net_profit, revenue),
         "operating_cash_flow_to_profit": _ratio(operating_cash_flow, net_profit),
         "debt_to_equity": _latest(ratios, "debt_to_equity", "debt_equity")
@@ -184,13 +195,13 @@ def build_snapshot(
     if company_type == "bank":
         metrics.update(
             {
-                "net_interest_margin": _percentage(
+                "net_interest_margin": _percentage_points(
                     _latest(ratios, "net_interest_margin", "net_interest_margin_nim", "nim")
                 ),
-                "non_performing_loan_ratio": _percentage(
+                "non_performing_loan_ratio": _percentage_points(
                     _latest(ratios, "non_performing_loan_ratio", "bad_debt_ratio", "npl")
                 ),
-                "loan_loss_reserve_ratio": _percentage(
+                "loan_loss_reserve_ratio": _percentage_points(
                     _latest(
                         ratios,
                         "loan_loss_reserve_ratio",
@@ -203,8 +214,10 @@ def build_snapshot(
 
     all_periods = _periods(income) or _periods(ratios)
     as_of = all_periods[-1] if all_periods else "unknown"
-    missing = tuple(name for name, value in metrics.items() if value is None)
-    warnings = (f"Missing metrics: {', '.join(missing)}",) if missing else ()
+    missing = tuple(
+        name for name in required_metric_names(company_type) if metrics.get(name) is None
+    )
+    warnings = (f"Thiếu chỉ số: {', '.join(missing)}",) if missing else ()
     latest_price, price_change_percent = _market_context(price_history)
     return FundamentalSnapshot(
         symbol=symbol.upper(),

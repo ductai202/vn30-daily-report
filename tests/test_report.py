@@ -16,7 +16,7 @@ def test_report_escapes_ai_content_and_includes_disclaimer() -> None:
         "FPT Corporation",
         "non_financial",
         "2026-Q2",
-        {"roe": 0.25, "pe": 17.0},
+        {"roe": 0.25, "pe": 17.0, "loan_loss_reserve_ratio": 0.78},
         latest_price=105.0,
         price_change_percent=0.05,
         news=(NewsItem("Tin <b>mới</b>", "2026-08-18", "https://example.com"),),
@@ -38,5 +38,6 @@ def test_report_escapes_ai_content_and_includes_disclaimer() -> None:
     assert "75.0" in html
     assert "2026-Q2" in html
     assert "105.00" in html
+    assert "78.0%" in html
     assert "Tin &lt;b&gt;mới&lt;/b&gt;" in html
     assert "không phải khuyến nghị đầu tư" in html
