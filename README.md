@@ -8,6 +8,8 @@ Project lấy báo cáo tài chính của các mã VN30 qua `vnstock`, chấm đ
 - Doanh nghiệp thường và ngân hàng dùng bộ tiêu chí khác nhau.
 - Giá đóng cửa gần nhất và tối đa hai tin doanh nghiệp được hiển thị làm ngữ cảnh, không cộng vào điểm cơ bản.
 - Chỉ chọn tối đa 5 mã có điểm từ 60 và độ phủ dữ liệu từ 70%.
+- Nếu không mã nào đạt bộ lọc, hệ thống chọn luân phiên một mã còn dữ liệu thật làm tiêu điểm tham khảo và ghi rõ mã đó không đạt chuẩn.
+- Email hiển thị số mã thiếu dữ liệu, số mã dưới ngưỡng điểm và độ phủ trung bình để phân biệt lỗi nguồn với bộ lọc quá chặt.
 - Gemini chỉ diễn giải JSON đã chuẩn hóa, không được thêm số liệu, giá mục tiêu hoặc lệnh mua/bán.
 - Nếu Gemini lỗi, báo cáo định lượng vẫn được tạo và ghi rõ phần AI không khả dụng.
 - Dữ liệu thiếu hoặc endpoint lỗi được hiện trong email, không bị che giấu.

@@ -54,3 +54,12 @@ class ReportNarrative:
     overview: str
     companies: tuple[CompanyNarrative, ...]
     warning: str | None = None
+
+
+@dataclass(frozen=True)
+class ReportDiagnostics:
+    evaluated_count: int
+    qualified_count: int
+    insufficient_coverage_count: int
+    below_score_count: int
+    average_coverage: float

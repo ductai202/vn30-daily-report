@@ -3,7 +3,7 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from vn30_report.models import ReportNarrative, ScoreResult
+from vn30_report.models import ReportDiagnostics, ReportNarrative, ScoreResult
 
 PERCENT_METRICS = {
     "revenue_growth",
@@ -43,6 +43,7 @@ def render_report(
     *,
     collection_errors: tuple[str, ...],
     generated_at: datetime,
+    diagnostics: ReportDiagnostics | None = None,
 ) -> str:
     environment = Environment(
         loader=FileSystemLoader(Path(__file__).parent / "templates"),
@@ -58,4 +59,5 @@ def render_report(
         narratives=narratives,
         collection_errors=collection_errors,
         generated_at=generated_at,
+        diagnostics=diagnostics,
     )

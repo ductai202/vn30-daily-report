@@ -107,6 +107,32 @@ def test_vnstock_source_collects_index_members_and_financial_reports() -> None:
     assert collection.snapshots[0].company_name == "FPT Corporation"
 
 
+def test_vnstock_source_accepts_series_index_members() -> None:
+    empty = frame({})
+
+    class Equity:
+        def __getattr__(self, _name: str):
+            return lambda **_kwargs: empty
+
+    class Fundamental:
+        def equity(self, _symbol: str) -> Equity:
+            return Equity()
+
+    class Index:
+        def members(self, **_kwargs) -> pd.Series:
+            return pd.Series(["FPT", "VCB"], name="symbol")
+
+    class Reference:
+        index = Index()
+
+    collection = VnstockDataSource(
+        reference=Reference(), fundamental=Fundamental()
+    ).collect()
+
+    assert not collection.errors
+    assert [snapshot.symbol for snapshot in collection.snapshots] == ["FPT", "VCB"]
+
+
 def test_vnstock_source_enriches_snapshot_with_market_history_and_news() -> None:
     empty = frame({})
 

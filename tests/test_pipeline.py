@@ -44,3 +44,73 @@ def test_pipeline_scores_selects_summarizes_and_renders() -> None:
 
     assert run.candidates[0].snapshot.symbol == "FPT"
     assert "Tổng quan kiểm thử" in run.html
+
+
+def test_pipeline_uses_daily_spotlight_when_no_company_meets_filter() -> None:
+    snapshots = tuple(
+        FundamentalSnapshot(
+            symbol,
+            symbol,
+            "non_financial",
+            "2026-Q2",
+            {"roe": roe, "pe": 25.0},
+        )
+        for symbol, roe in (("AAA", 0.09), ("BBB", 0.10))
+    )
+
+    class Source:
+        def collect(self) -> DataCollection:
+            return DataCollection(snapshots, ())
+
+    summarized: list[str] = []
+
+    class Summarizer:
+        def summarize(self, candidates):
+            summarized.extend(candidate.snapshot.symbol for candidate in candidates)
+            return ReportNarrative("Phân tích mã tiêu điểm", ())
+
+    run = generate_report(
+        Source(),
+        Summarizer(),
+        generated_at=datetime(2026, 8, 18, 8, 0),
+        minimum_score=60,
+        minimum_coverage=0.7,
+        limit=5,
+    )
+
+    assert len(run.candidates) == 1
+    assert summarized == [run.candidates[0].snapshot.symbol]
+    assert "không đạt bộ lọc" in run.html
+    assert "Đã đánh giá 2 mã" in run.html
+    assert "2 thiếu độ phủ dữ liệu" in run.html
+    assert "0 đủ dữ liệu nhưng dưới ngưỡng điểm" in run.html
+
+
+def test_pipeline_does_not_invent_spotlight_without_real_data() -> None:
+    snapshot = FundamentalSnapshot(
+        "AAA",
+        "AAA",
+        "non_financial",
+        "unknown",
+        {"roe": None, "pe": None},
+    )
+
+    class Source:
+        def collect(self) -> DataCollection:
+            return DataCollection((snapshot,), ())
+
+    class Summarizer:
+        def summarize(self, _candidates):
+            raise AssertionError("Gemini must not be called without grounded data")
+
+    run = generate_report(
+        Source(),
+        Summarizer(),
+        generated_at=datetime(2026, 8, 18, 8, 0),
+        minimum_score=60,
+        minimum_coverage=0.7,
+        limit=5,
+    )
+
+    assert not run.candidates
+    assert "không có dữ liệu thực để tạo tiêu điểm" in run.html

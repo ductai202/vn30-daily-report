@@ -247,6 +247,8 @@ class VnstockDataSource:
         frame = self.reference.index.members(symbol="VN30")
         if frame.empty:
             return []
+        if isinstance(frame, pd.Series):
+            frame = frame.rename(frame.name or "symbol").to_frame()
         symbol_column = next(
             (column for column in ("symbol", "ticker", "code") if column in frame.columns),
             None,

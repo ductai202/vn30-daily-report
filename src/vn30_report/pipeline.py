@@ -1,9 +1,9 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any
 
 from vn30_report.data_source import DataCollection
-from vn30_report.models import ReportNarrative, ScoreResult
+from vn30_report.models import ReportDiagnostics, ReportNarrative, ScoreResult
 from vn30_report.report import render_report
 from vn30_report.scoring import score_snapshot, select_candidates
 
@@ -13,6 +13,21 @@ class ReportRun:
     html: str
     candidates: tuple[ScoreResult, ...]
     collection: DataCollection
+    diagnostics: ReportDiagnostics
+
+
+def _daily_spotlight(results: list[ScoreResult], generated_at: datetime) -> ScoreResult | None:
+    reportable = [
+        result
+        for result in results
+        if result.coverage > 0
+        or result.snapshot.latest_price is not None
+        or bool(result.snapshot.news)
+    ]
+    if not reportable:
+        return None
+    reportable.sort(key=lambda result: result.snapshot.symbol)
+    return reportable[generated_at.date().toordinal() % len(reportable)]
 
 
 def generate_report(
@@ -26,17 +41,51 @@ def generate_report(
 ) -> ReportRun:
     collection = data_source.collect()
     scored = [score_snapshot(snapshot) for snapshot in collection.snapshots]
-    candidates = select_candidates(
+    qualified = select_candidates(
         scored,
         minimum_score=minimum_score,
         minimum_coverage=minimum_coverage,
         limit=limit,
     )
+    diagnostics = ReportDiagnostics(
+        evaluated_count=len(scored),
+        qualified_count=len(qualified),
+        insufficient_coverage_count=sum(
+            result.coverage < minimum_coverage for result in scored
+        ),
+        below_score_count=sum(
+            result.coverage >= minimum_coverage and result.total_score < minimum_score
+            for result in scored
+        ),
+        average_coverage=(
+            sum(result.coverage for result in scored) / len(scored) if scored else 0.0
+        ),
+    )
+    candidates = qualified
+    spotlight = None
+    if not candidates:
+        spotlight = _daily_spotlight(scored, generated_at)
+        if spotlight is not None:
+            candidates = [spotlight]
+
     if candidates:
         narrative = summarizer.summarize(candidates)
+        if spotlight is not None:
+            spotlight_warning = (
+                f"{spotlight.snapshot.symbol} là mã tiêu điểm luân phiên và không đạt bộ lọc "
+                f"{minimum_score:.0f} điểm / {minimum_coverage:.0%} độ phủ; "
+                "nội dung chỉ để tham khảo."
+            )
+            warning = (
+                f"{spotlight_warning} {narrative.warning}"
+                if narrative.warning
+                else spotlight_warning
+            )
+            narrative = replace(narrative, warning=warning)
     else:
         narrative = ReportNarrative(
-            "Không có mã nào đạt đồng thời ngưỡng điểm và độ phủ dữ liệu hôm nay.",
+            "Hôm nay không có dữ liệu thực để tạo tiêu điểm; hệ thống không gọi AI để tránh "
+            "sinh nhận xét không có căn cứ.",
             (),
         )
     html = render_report(
@@ -44,5 +93,6 @@ def generate_report(
         narrative,
         collection_errors=collection.errors,
         generated_at=generated_at,
+        diagnostics=diagnostics,
     )
-    return ReportRun(html, tuple(candidates), collection)
+    return ReportRun(html, tuple(candidates), collection, diagnostics)

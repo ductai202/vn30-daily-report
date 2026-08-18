@@ -21,6 +21,15 @@
       <section style="margin-bottom:28px;">
         <h2 style="margin:0 0 10px;font-size:20px;letter-spacing:0;">Tổng quan</h2>
         <p style="margin:0;font-size:16px;line-height:1.65;">{{ narrative.overview }}</p>
+        {% if diagnostics %}
+        <p style="margin:12px 0 0;font:13px/1.55 Arial,sans-serif;color:#526058;">
+          Đã đánh giá {{ diagnostics.evaluated_count }} mã ·
+          {{ diagnostics.qualified_count }} đạt bộ lọc ·
+          {{ diagnostics.insufficient_coverage_count }} thiếu độ phủ dữ liệu ·
+          {{ diagnostics.below_score_count }} đủ dữ liệu nhưng dưới ngưỡng điểm ·
+          độ phủ trung bình {{ '%.0f'|format(diagnostics.average_coverage * 100) }}%
+        </p>
+        {% endif %}
       </section>
 
       {% if candidates %}
