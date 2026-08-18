@@ -32,6 +32,52 @@
         {% endif %}
       </section>
 
+      {% if narrative.macro_overview or macro_items %}
+      <section style="margin-bottom:28px;padding-top:18px;border-top:1px solid #d9e1dc;">
+        <h2 style="margin:0 0 10px;font-size:20px;letter-spacing:0;">Bối cảnh vĩ mô hôm nay</h2>
+        {% if narrative.macro_overview %}
+        <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">{{ narrative.macro_overview }}</p>
+        {% endif %}
+        <ul style="margin:0;padding-left:20px;font:13px/1.6 Arial,sans-serif;color:#38463e;">
+          {% for item in macro_items %}
+          <li>
+            <a href="{{ item.url|safe_url }}" style="color:#14532d;">{{ item.title }}</a>
+            · {{ item.source }} · {{ item.published_at.strftime('%d/%m %H:%M') }}
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+
+      {% if narrative.sector_implications %}
+      <section style="margin-bottom:28px;padding-top:18px;border-top:1px solid #d9e1dc;">
+        <h2 style="margin:0 0 10px;font-size:20px;letter-spacing:0;">Tác động theo ngành</h2>
+        {% for implication in narrative.sector_implications %}
+        <p style="margin:8px 0;font:14px/1.6 Arial,sans-serif;">
+          <strong>{{ implication.sector }}</strong>: {{ implication.impact }}
+          {% for source_id in implication.source_ids %}
+            {% set source = context_sources.get(source_id) %}
+            {% if source %}<a href="{{ source.url|safe_url }}" style="color:#14532d;">[{{ source_id }}]</a>{% endif %}
+          {% endfor %}
+        </p>
+        {% endfor %}
+      </section>
+      {% endif %}
+
+      {% if company_context.values()|select|list %}
+      <section style="margin-bottom:28px;padding-top:18px;border-top:1px solid #d9e1dc;">
+        <h2 style="margin:0 0 10px;font-size:20px;letter-spacing:0;">Hoạt động doanh nghiệp đáng chú ý</h2>
+        {% for symbol, items in company_context.items() if items %}
+        <h3 style="margin:12px 0 5px;font:700 14px Arial,sans-serif;">{{ symbol }}</h3>
+        <ul style="margin:0;padding-left:20px;font:13px/1.6 Arial,sans-serif;color:#38463e;">
+          {% for item in items %}
+          <li><a href="{{ item.url|safe_url }}" style="color:#14532d;">{{ item.title }}</a> · {{ item.source }}</li>
+          {% endfor %}
+        </ul>
+        {% endfor %}
+      </section>
+      {% endif %}
+
       {% if candidates %}
         {% for result in candidates %}
         <section style="padding:20px 0;border-top:1px solid #d9e1dc;">
@@ -71,6 +117,14 @@
           <p style="font-size:15px;line-height:1.6;"><strong>Luận điểm:</strong> {{ company.thesis }}</p>
           <p style="font:14px/1.55 Arial,sans-serif;"><strong>Điểm tích cực:</strong> {{ company.positives|join('; ') }}</p>
           <p style="font:14px/1.55 Arial,sans-serif;"><strong>Rủi ro:</strong> {{ company.risks|join('; ') }}</p>
+          {% if company.outside_context %}
+          <p style="font:14px/1.55 Arial,sans-serif;"><strong>Ngoài các con số:</strong> {{ company.outside_context }}
+            {% for source_id in company.source_ids %}
+              {% set source = context_sources.get(source_id) %}
+              {% if source %}<a href="{{ source.url|safe_url }}" style="color:#14532d;">[{{ source_id }}]</a>{% endif %}
+            {% endfor %}
+          </p>
+          {% endif %}
           {% endif %}
 
           {% if result.snapshot.news %}
@@ -98,6 +152,15 @@
         <h2 style="font-size:16px;letter-spacing:0;">Lỗi thu thập dữ liệu</h2>
         <ul style="padding-left:20px;font:12px/1.5 Consolas,monospace;color:#7f1d1d;">
           {% for error in collection_errors %}<li>{{ error }}</li>{% endfor %}
+        </ul>
+      </section>
+      {% endif %}
+
+      {% if context.errors %}
+      <section style="margin-top:16px;padding-top:16px;border-top:1px solid #d9e1dc;">
+        <h2 style="font-size:16px;letter-spacing:0;">Lỗi nguồn bối cảnh</h2>
+        <ul style="padding-left:20px;font:12px/1.5 Consolas,monospace;color:#7f1d1d;">
+          {% for error in context.errors %}<li>{{ error }}</li>{% endfor %}
         </ul>
       </section>
       {% endif %}

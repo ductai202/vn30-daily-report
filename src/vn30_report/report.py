@@ -1,9 +1,15 @@
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from vn30_report.models import ReportDiagnostics, ReportNarrative, ScoreResult
+from vn30_report.models import (
+    DailyContext,
+    ReportDiagnostics,
+    ReportNarrative,
+    ScoreResult,
+)
 
 PERCENT_METRICS = {
     "revenue_growth",
@@ -38,6 +44,10 @@ def _format_metric(value: float | None, name: str) -> str:
     return f"{value:.2f}x"
 
 
+def _safe_url(value: str) -> str:
+    return value if urlsplit(value).scheme in {"http", "https"} else "#"
+
+
 def render_report(
     candidates: list[ScoreResult],
     narrative: ReportNarrative,
@@ -45,6 +55,8 @@ def render_report(
     collection_errors: tuple[str, ...],
     generated_at: datetime,
     diagnostics: ReportDiagnostics | None = None,
+    context: DailyContext | None = None,
+    sector_by_symbol: dict[str, str] | None = None,
 ) -> str:
     environment = Environment(
         loader=FileSystemLoader(Path(__file__).parent / "templates"),
@@ -52,8 +64,18 @@ def render_report(
     )
     environment.filters["metric"] = _format_metric
     environment.filters["metric_label"] = lambda name: METRIC_LABELS.get(name, name)
+    environment.filters["safe_url"] = _safe_url
     template = environment.get_template("report.html")
     narratives = {company.symbol: company for company in narrative.companies}
+    context = context or DailyContext()
+    sector_by_symbol = sector_by_symbol or {}
+    context_sources = {f"ctx-{index}": item for index, item in enumerate(context.items, start=1)}
+    company_context = {
+        candidate.snapshot.symbol: tuple(
+            item for item in context.items if candidate.snapshot.symbol in item.symbols
+        )
+        for candidate in candidates
+    }
     return template.render(
         candidates=candidates,
         narrative=narrative,
@@ -61,4 +83,9 @@ def render_report(
         collection_errors=collection_errors,
         generated_at=generated_at,
         diagnostics=diagnostics,
+        context=context,
+        macro_items=tuple(item for item in context.items if item.kind == "macro"),
+        company_context=company_context,
+        context_sources=context_sources,
+        sector_by_symbol=sector_by_symbol,
     )

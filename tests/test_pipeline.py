@@ -1,7 +1,12 @@
-from datetime import datetime
+from datetime import UTC, datetime
 
 from vn30_report.data_source import DataCollection
-from vn30_report.models import FundamentalSnapshot, ReportNarrative
+from vn30_report.models import (
+    ContextItem,
+    DailyContext,
+    FundamentalSnapshot,
+    ReportNarrative,
+)
 from vn30_report.pipeline import generate_report
 
 
@@ -114,3 +119,68 @@ def test_pipeline_does_not_invent_spotlight_without_real_data() -> None:
 
     assert not run.candidates
     assert "không có dữ liệu thực để tạo tiêu điểm" in run.html
+
+
+def test_pipeline_collects_context_only_for_selected_companies() -> None:
+    snapshot = FundamentalSnapshot(
+        "FPT",
+        "FPT Corporation",
+        "non_financial",
+        "2026-Q2",
+        {
+            "revenue_growth": 0.2,
+            "profit_growth": 0.2,
+            "roe": 0.25,
+            "net_margin": 0.16,
+            "operating_cash_flow_to_profit": 1.1,
+            "debt_to_equity": 0.4,
+            "current_ratio": 1.7,
+            "pe": 15.0,
+            "pb": 2.0,
+        },
+    )
+
+    class Source:
+        def collect(self) -> DataCollection:
+            return DataCollection((snapshot,), ())
+
+    requested_companies = []
+    context = DailyContext(
+        (
+            ContextItem(
+                "FDI công nghệ tăng",
+                "Báo Kinh tế",
+                "https://example.com/fdi-tech",
+                datetime(2026, 8, 18, tzinfo=UTC),
+                datetime(2026, 8, 18, tzinfo=UTC),
+                "macro",
+                "growth",
+                relevant_sectors=("technology",),
+            ),
+        )
+    )
+
+    class ContextSource:
+        def collect(self, *, companies):
+            requested_companies.extend(companies)
+            return context
+
+    class Summarizer:
+        def summarize(self, candidates, *, context, sector_by_symbol):
+            assert context.items[0].topic == "growth"
+            assert sector_by_symbol["FPT"] == "technology"
+            return ReportNarrative("Có bối cảnh vĩ mô", ())
+
+    run = generate_report(
+        Source(),
+        Summarizer(),
+        generated_at=datetime(2026, 8, 18, 8, 0),
+        minimum_score=60,
+        minimum_coverage=0.7,
+        limit=5,
+        context_source=ContextSource(),
+        sector_by_symbol={"FPT": "technology"},
+    )
+
+    assert requested_companies == [("FPT", "FPT Corporation")]
+    assert run.context == context

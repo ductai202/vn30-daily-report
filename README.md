@@ -11,7 +11,11 @@ Project lấy báo cáo tài chính của các mã VN30 qua `vnstock`, chấm đ
 - Chỉ chọn tối đa 5 mã có điểm từ 60 và độ phủ dữ liệu từ 70%.
 - Nếu không mã nào đạt bộ lọc, hệ thống chọn luân phiên một mã còn dữ liệu thật làm tiêu điểm tham khảo và ghi rõ mã đó không đạt chuẩn.
 - Email hiển thị số mã thiếu dữ liệu, số mã dưới ngưỡng điểm và độ phủ trung bình để phân biệt lỗi nguồn với bộ lọc quá chặt.
+- KBS được probe một lần với timeout ngắn; timeout, 403 hoặc 429 sẽ mở circuit để tránh gọi lặp hàng chục phút.
+- Báo cáo tài chính được cache tối đa 14 ngày; giá và tin hằng ngày không bị giả làm dữ liệu mới khi dùng cache.
+- Khi KBS lỗi, email vẫn có thể gửi phần vĩ mô/tin ngoài số liệu và hiển thị tuổi cache rõ ràng.
 - Gemini chỉ diễn giải JSON đã chuẩn hóa, không được thêm số liệu, giá mục tiêu hoặc lệnh mua/bán.
+- Context hằng ngày dùng RSS trực tiếp và Google News RSS tùy chọn; mỗi tin giữ nguồn, URL, thời gian và được loại trùng.
 - Nếu Gemini lỗi, báo cáo định lượng vẫn được tạo và ghi rõ phần AI không khả dụng.
 - Dữ liệu thiếu hoặc endpoint lỗi được hiện trong email, không bị che giấu.
 
@@ -64,7 +68,7 @@ Không ghi các giá trị thật vào `.env.example`, source code, commit hoặ
 4. Theo dõi job `report` và kiểm tra Inbox/Spam của email nhận.
 5. Trong workflow run, artifact `vn30-report-...` chứa HTML đã tạo để đối chiếu khi email lỗi.
 
-Workflow được đặt lịch 07:55 `Asia/Ho_Chi_Minh`. GitHub Actions có thể xếp hàng trễ lúc tải cao, nên 08:00 là thời gian mục tiêu chứ không phải SLA chính xác.
+Workflow được đặt lịch 07:55 `Asia/Ho_Chi_Minh`. GitHub Actions có thể xếp hàng trễ lúc tải cao, nên 08:00 là thời gian mục tiêu chứ không phải SLA chính xác. Cache fundamentals được GitHub Actions khôi phục/lưu tự động giữa các lần chạy.
 
 ## 4. Test cục bộ trên Windows
 
@@ -91,7 +95,7 @@ Nếu máy công ty báo `CERTIFICATE_VERIFY_FAILED`, hãy cài CA/root certific
 
 ## Tùy chỉnh
 
-Sửa `config/report.toml` để thay ngưỡng điểm, độ phủ, số mã tối đa, model Gemini và danh sách fallback. Bộ trọng số nằm trong `src/vn30_report/scoring.py`; thay đổi trọng số cần cập nhật test tương ứng.
+Sửa `config/report.toml` để thay ngưỡng điểm, độ phủ, số mã tối đa, model Gemini, resilience KBS, RSS feeds, macro queries và mapping ngành. Bộ trọng số nằm trong `src/vn30_report/scoring.py`; thay đổi trọng số cần cập nhật test tương ứng.
 
 ## Kiểm thử
 

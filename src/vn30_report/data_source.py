@@ -1,10 +1,24 @@
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pandas as pd
 
-from vn30_report.models import CompanyType, FundamentalSnapshot, NewsItem
+from vn30_report.cache import SnapshotCache
+from vn30_report.models import (
+    CompanyType,
+    ContextItem,
+    DailyContext,
+    FundamentalSnapshot,
+    NewsItem,
+)
+from vn30_report.resilience import (
+    SourceHealth,
+    SourceUnavailableError,
+    is_connection_failure,
+)
 from vn30_report.scoring import required_metric_names
 
 METADATA_COLUMNS = {"item", "item_en", "item_id", "unit", "levels", "row_number"}
@@ -52,11 +66,7 @@ def _series(frame: pd.DataFrame, aliases: tuple[str, ...]) -> list[tuple[str, fl
     if rows.empty:
         return []
     row = rows.iloc[0]
-    return [
-        (period, float(row[period]))
-        for period in _periods(frame)
-        if pd.notna(row[period])
-    ]
+    return [(period, float(row[period])) for period in _periods(frame) if pd.notna(row[period])]
 
 
 def _latest(frame: pd.DataFrame, *aliases: str) -> float | None:
@@ -141,9 +151,7 @@ def _news_items(news: pd.DataFrame | None, limit: int = 2) -> tuple[NewsItem, ..
             NewsItem(
                 title=str(row[title_column]),
                 published_at=(
-                    str(row[date_column])
-                    if date_column and pd.notna(row[date_column])
-                    else None
+                    str(row[date_column]) if date_column and pd.notna(row[date_column]) else None
                 ),
                 url=str(row[url_column]) if url_column and pd.notna(row[url_column]) else None,
             )
@@ -179,9 +187,7 @@ def build_snapshot(
         "revenue_growth": _growth(income, "revenue", "operating_income", "net_revenue"),
         "profit_growth": _growth(income, "net_profit", "net_profit_after_tax"),
         "roe": _percentage_points(_latest(ratios, "roe")),
-        "net_margin": _percentage_points(
-            _latest(ratios, "net_margin", "net_profit_margin")
-        )
+        "net_margin": _percentage_points(_latest(ratios, "net_margin", "net_profit_margin"))
         or _ratio(net_profit, revenue),
         "operating_cash_flow_to_profit": _ratio(operating_cash_flow, net_profit),
         "debt_to_equity": _latest(ratios, "debt_to_equity", "debt_equity")
@@ -240,6 +246,10 @@ class VnstockDataSource:
         fundamental: Any | None = None,
         market: Any | None = None,
         fallback_symbols: tuple[str, ...] = (),
+        health_probe: Callable[[], SourceHealth] | None = None,
+        cache: SnapshotCache | None = None,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        cache_max_age_days: int = 14,
     ) -> None:
         use_production_clients = reference is None and fundamental is None
         if reference is None or fundamental is None:
@@ -255,6 +265,25 @@ class VnstockDataSource:
         self.fundamental = fundamental
         self.market = market
         self.fallback_symbols = fallback_symbols
+        self.health_probe = health_probe
+        self.cache = cache
+        self.now = now
+        self.cache_max_age_days = cache_max_age_days
+        self._circuit_open = False
+
+    def _cached_snapshots(self, symbols: tuple[str, ...]) -> tuple[FundamentalSnapshot, ...]:
+        if self.cache is None:
+            return ()
+        snapshots = []
+        for symbol in symbols:
+            cached = self.cache.load(
+                symbol,
+                now=self.now(),
+                max_age_days=self.cache_max_age_days,
+            )
+            if cached is not None:
+                snapshots.append(cached.snapshot)
+        return tuple(snapshots)
 
     def _members(self) -> list[tuple[str, str]]:
         frame = self.reference.index.members(symbol="VN30")
@@ -294,6 +323,10 @@ class VnstockDataSource:
             try:
                 frames[report_name] = getattr(equity, report_name)(period="quarter")
             except Exception as exc:
+                if is_connection_failure(exc):
+                    raise SourceUnavailableError(
+                        f"{report_name}: {type(exc).__name__}: {exc}"
+                    ) from exc
                 frames[report_name] = pd.DataFrame(columns=["item_id"])
                 report_errors.append(f"{report_name}: {type(exc).__name__}: {exc}")
 
@@ -302,15 +335,11 @@ class VnstockDataSource:
             try:
                 price_history = self.market.equity(symbol).ohlcv(count=2)
             except Exception as exc:
+                if is_connection_failure(exc):
+                    raise SourceUnavailableError(
+                        f"price_history: {type(exc).__name__}: {exc}"
+                    ) from exc
                 report_errors.append(f"price_history: {type(exc).__name__}: {exc}")
-
-        news: pd.DataFrame | None = None
-        try:
-            news = self.reference.company(symbol).news()
-        except (AttributeError, TypeError):
-            pass
-        except Exception as exc:
-            report_errors.append(f"news: {type(exc).__name__}: {exc}")
 
         snapshot = build_snapshot(
             symbol=symbol,
@@ -321,13 +350,113 @@ class VnstockDataSource:
             balance=frames["balance_sheet"],
             cash_flow=frames["cash_flow"],
             price_history=price_history,
-            news=news,
         )
         return replace(snapshot, warnings=snapshot.warnings + tuple(report_errors))
+
+    def collect_context(
+        self,
+        *,
+        companies: tuple[tuple[str, str], ...],
+    ) -> DailyContext:
+        if self._circuit_open:
+            return DailyContext(errors=("KBS corporate context skipped: circuit open",))
+        items: list[ContextItem] = []
+        errors: list[str] = []
+        cutoff = self.now() - timedelta(days=7)
+        for symbol, _company_name in companies:
+            company = self.reference.company(symbol)
+            for method_name in ("news", "events", "insider_trading"):
+                try:
+                    frame = getattr(company, method_name)()
+                except Exception as exc:
+                    if is_connection_failure(exc):
+                        self._circuit_open = True
+                        errors.append(f"KBS {symbol} {method_name}: {type(exc).__name__}: {exc}")
+                        return DailyContext(tuple(items), tuple(errors))
+                    errors.append(f"KBS {symbol} {method_name}: {type(exc).__name__}: {exc}")
+                    continue
+                items.extend(
+                    self._context_items_from_frame(
+                        frame,
+                        symbol=symbol,
+                        topic=method_name,
+                        cutoff=cutoff,
+                    )
+                )
+        items.sort(key=lambda item: item.published_at, reverse=True)
+        return DailyContext(tuple(items), tuple(errors))
+
+    def _context_items_from_frame(
+        self,
+        frame: pd.DataFrame,
+        *,
+        symbol: str,
+        topic: str,
+        cutoff: datetime,
+    ) -> list[ContextItem]:
+        if frame.empty:
+            return []
+        title_column = next(
+            (
+                column
+                for column in ("title", "event_name", "headline", "name", "content")
+                if column in frame.columns
+            ),
+            None,
+        )
+        date_column = next(
+            (
+                column
+                for column in ("publish_date", "date", "time", "event_date")
+                if column in frame.columns
+            ),
+            None,
+        )
+        if title_column is None or date_column is None:
+            return []
+        url_column = next(
+            (column for column in ("url", "link", "news_url") if column in frame.columns),
+            None,
+        )
+        items = []
+        for _, row in frame.iterrows():
+            try:
+                published_at = pd.to_datetime(row[date_column], utc=True).to_pydatetime()
+            except (TypeError, ValueError):
+                continue
+            if published_at < cutoff or pd.isna(row[title_column]):
+                continue
+            url = (
+                str(row[url_column])
+                if url_column and pd.notna(row[url_column])
+                else "https://www.kbsec.com.vn/"
+            )
+            items.append(
+                ContextItem(
+                    title=str(row[title_column]),
+                    source="KBS",
+                    url=url,
+                    published_at=published_at,
+                    retrieved_at=self.now(),
+                    kind="company",
+                    topic=topic,
+                    symbols=(symbol,),
+                )
+            )
+        return items
 
     def collect(self) -> DataCollection:
         snapshots: list[FundamentalSnapshot] = []
         errors: list[str] = []
+        if self.health_probe is not None:
+            health = self.health_probe()
+            if not health.available:
+                self._circuit_open = True
+                cached = self._cached_snapshots(self.fallback_symbols)
+                errors = [f"{health.source} unavailable: {health.detail}"]
+                if cached:
+                    errors.append(f"Dùng {len(cached)}/{len(self.fallback_symbols)} mã từ cache")
+                return DataCollection(cached, tuple(errors))
         try:
             members = self._members()
             if not members:
@@ -336,9 +465,25 @@ class VnstockDataSource:
             errors.append(f"VN30: {type(exc).__name__}: {exc}")
             members = [(symbol.upper(), symbol.upper()) for symbol in self.fallback_symbols]
 
-        for symbol, company_name in members:
+        for member_index, (symbol, company_name) in enumerate(members):
             try:
-                snapshots.append(self._snapshot(symbol, company_name))
+                snapshot = self._snapshot(symbol, company_name)
+                snapshots.append(snapshot)
+                if self.cache is not None and any(
+                    value is not None for value in snapshot.metrics.values()
+                ):
+                    self.cache.save(snapshot, fetched_at=self.now())
+            except SourceUnavailableError as exc:
+                self._circuit_open = True
+                remaining_symbols = tuple(item[0] for item in members[member_index:])
+                cached = self._cached_snapshots(remaining_symbols)
+                snapshots.extend(cached)
+                errors.append(f"KBS unavailable during {symbol}: {exc}")
+                if cached:
+                    errors.append(
+                        f"Dùng {len(cached)}/{len(remaining_symbols)} mã còn lại từ cache"
+                    )
+                break
             except Exception as exc:
                 errors.append(f"{symbol}: {type(exc).__name__}: {exc}")
         return DataCollection(tuple(snapshots), tuple(errors))

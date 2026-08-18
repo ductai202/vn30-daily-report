@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Any
 
 from vn30_report.data_source import DataCollection
-from vn30_report.models import ReportDiagnostics, ReportNarrative, ScoreResult
+from vn30_report.models import DailyContext, ReportDiagnostics, ReportNarrative, ScoreResult
 from vn30_report.report import render_report
 from vn30_report.scoring import score_snapshot, select_candidates
 
@@ -14,6 +14,7 @@ class ReportRun:
     candidates: tuple[ScoreResult, ...]
     collection: DataCollection
     diagnostics: ReportDiagnostics
+    context: DailyContext
 
 
 def _daily_spotlight(results: list[ScoreResult], generated_at: datetime) -> ScoreResult | None:
@@ -38,6 +39,8 @@ def generate_report(
     minimum_score: float,
     minimum_coverage: float,
     limit: int,
+    context_source: Any | None = None,
+    sector_by_symbol: dict[str, str] | None = None,
 ) -> ReportRun:
     collection = data_source.collect()
     scored = [score_snapshot(snapshot) for snapshot in collection.snapshots]
@@ -50,9 +53,7 @@ def generate_report(
     diagnostics = ReportDiagnostics(
         evaluated_count=len(scored),
         qualified_count=len(qualified),
-        insufficient_coverage_count=sum(
-            result.coverage < minimum_coverage for result in scored
-        ),
+        insufficient_coverage_count=sum(result.coverage < minimum_coverage for result in scored),
         below_score_count=sum(
             result.coverage >= minimum_coverage and result.total_score < minimum_score
             for result in scored
@@ -68,8 +69,25 @@ def generate_report(
         if spotlight is not None:
             candidates = [spotlight]
 
+    context = DailyContext()
+    if context_source is not None:
+        companies = tuple(
+            (candidate.snapshot.symbol, candidate.snapshot.company_name) for candidate in candidates
+        )
+        try:
+            context = context_source.collect(companies=companies)
+        except Exception as exc:
+            context = DailyContext(errors=(f"Context: {type(exc).__name__}: {exc}",))
+
     if candidates:
-        narrative = summarizer.summarize(candidates)
+        if context_source is None:
+            narrative = summarizer.summarize(candidates)
+        else:
+            narrative = summarizer.summarize(
+                candidates,
+                context=context,
+                sector_by_symbol=sector_by_symbol or {},
+            )
         if spotlight is not None:
             spotlight_warning = (
                 f"{spotlight.snapshot.symbol} là mã tiêu điểm luân phiên và không đạt bộ lọc "
@@ -94,5 +112,7 @@ def generate_report(
         collection_errors=collection.errors,
         generated_at=generated_at,
         diagnostics=diagnostics,
+        context=context,
+        sector_by_symbol=sector_by_symbol or {},
     )
-    return ReportRun(html, tuple(candidates), collection, diagnostics)
+    return ReportRun(html, tuple(candidates), collection, diagnostics, context)

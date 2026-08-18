@@ -32,3 +32,31 @@ def test_production_settings_use_current_gemini_model() -> None:
     settings = load_settings(config)
 
     assert settings.gemini_model == "gemini-3.5-flash-lite"
+
+
+def test_production_settings_configure_kbs_resilience() -> None:
+    config = Path(__file__).parents[1] / "config" / "report.toml"
+
+    settings = load_settings(config)
+
+    assert settings.kbs_probe_timeout_seconds == 5
+    assert settings.financial_cache_max_age_days == 14
+    assert settings.financial_cache_path == Path(".cache/vn30-fundamentals.json")
+
+
+def test_production_settings_configure_hybrid_context_sources() -> None:
+    config = Path(__file__).parents[1] / "config" / "report.toml"
+
+    settings = load_settings(config)
+
+    assert settings.context_enabled
+    assert settings.context_timeout_seconds == 8
+    assert settings.context_lookback_hours == 48
+    assert settings.context_feeds[0].name == "VnExpress Kinh doanh"
+    assert {query.topic for query in settings.macro_queries} == {
+        "monetary",
+        "growth",
+        "commodities",
+    }
+    assert settings.sector_by_symbol["ACB"] == "banking"
+    assert "banking" in settings.sectors_by_topic["monetary"]

@@ -104,3 +104,81 @@ fallback_symbols = ["FPT"]
     assert exit_code == 0
     assert calls["settings"].recipient == "reader@gmail.com"
     assert "Báo cáo VN30" in calls["subject"]
+
+
+def test_cli_wires_enabled_context_collector(tmp_path: Path) -> None:
+    config = tmp_path / "report.toml"
+    config.write_text(
+        """
+[report]
+minimum_score = 60
+minimum_coverage = 0.7
+limit = 5
+gemini_model = "test-model"
+fallback_symbols = ["FPT"]
+
+[context]
+enabled = true
+timeout_seconds = 6
+lookback_hours = 24
+max_items_per_source = 4
+company_search_enabled = true
+
+[[context.feeds]]
+name = "Direct"
+url = "https://example.com/rss"
+kind = "macro"
+topic = "growth"
+
+[[context.macro_queries]]
+query = "FDI Việt Nam"
+topic = "growth"
+
+[context.sector_by_symbol]
+FPT = "technology"
+
+[context.sectors_by_topic]
+growth = ["technology"]
+""",
+        encoding="utf-8",
+    )
+
+    corporate_calls: list[tuple] = []
+
+    class Source:
+        def collect(self) -> DataCollection:
+            return DataCollection((), ())
+
+        def collect_context(self, *, companies):
+            from vn30_report.models import DailyContext
+
+            corporate_calls.append(companies)
+            return DailyContext()
+
+    collector_kwargs: dict[str, object] = {}
+
+    class ContextSource:
+        def collect(self, *, companies):
+            from vn30_report.models import DailyContext
+
+            assert companies == ()
+            return DailyContext()
+
+    def context_source_factory(**kwargs):
+        collector_kwargs.update(kwargs)
+        return ContextSource()
+
+    exit_code = run(
+        ["--config", str(config), "--output", str(tmp_path / "report.html")],
+        environ={"GEMINI_API_KEY": "test-key"},
+        data_source_factory=lambda **_kwargs: Source(),
+        summarizer_factory=lambda **_kwargs: object(),
+        context_source_factory=context_source_factory,
+    )
+
+    assert exit_code == 0
+    assert collector_kwargs["timeout_seconds"] == 6
+    assert collector_kwargs["feeds"][0].name == "Direct"
+    assert collector_kwargs["macro_queries"][0].topic == "growth"
+    assert collector_kwargs["sectors_by_topic"]["growth"] == ("technology",)
+    assert corporate_calls == [()]
