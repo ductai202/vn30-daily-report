@@ -1,15 +1,29 @@
 import json
 from typing import Any
 
-from vn30_report.models import CompanyNarrative, ReportNarrative, ScoreResult
+from vn30_report.models import (
+    CompanyNarrative,
+    DailyContext,
+    ReportNarrative,
+    ScoreResult,
+    SectorNarrative,
+)
 
 
-def build_prompt(candidates: list[ScoreResult]) -> str:
+def build_prompt(
+    candidates: list[ScoreResult],
+    *,
+    context: DailyContext | None = None,
+    sector_by_symbol: dict[str, str] | None = None,
+) -> str:
+    context = context or DailyContext()
+    sector_by_symbol = sector_by_symbol or {}
     payload = [
         {
             "symbol": result.snapshot.symbol,
             "company_name": result.snapshot.company_name,
             "company_type": result.snapshot.company_type,
+            "sector": sector_by_symbol.get(result.snapshot.symbol, "unknown"),
             "as_of": result.snapshot.as_of,
             "source": result.snapshot.source,
             "score": result.total_score,
@@ -17,37 +31,61 @@ def build_prompt(candidates: list[ScoreResult]) -> str:
             "latest_price": result.snapshot.latest_price,
             "price_change_percent": result.snapshot.price_change_percent,
             "metrics": {
-                name: value
-                for name, value in result.snapshot.metrics.items()
-                if value is not None
+                name: value for name, value in result.snapshot.metrics.items() if value is not None
             },
             "recent_news": [
-              {
-                "title": item.title,
-                "published_at": item.published_at,
-                "url": item.url,
-              }
-              for item in result.snapshot.news
+                {
+                    "title": item.title,
+                    "published_at": item.published_at,
+                    "url": item.url,
+                }
+                for item in result.snapshot.news
             ],
             "warnings": list(result.snapshot.warnings),
         }
         for result in candidates
     ]
-    data = json.dumps(payload, ensure_ascii=False, indent=2)
+    context_payload = [
+        {
+            "id": f"ctx-{index}",
+            "title": item.title,
+            "source": item.source,
+            "url": item.url,
+            "published_at": item.published_at.isoformat(),
+            "kind": item.kind,
+            "topic": item.topic,
+            "symbols": list(item.symbols),
+            "relevant_sectors": list(item.relevant_sectors),
+        }
+        for index, item in enumerate(context.items, start=1)
+    ]
+    data = json.dumps(
+        {"context": context_payload, "companies": payload},
+        ensure_ascii=False,
+        indent=2,
+    )
     return f"""Bạn là biên tập viên báo cáo phân tích cơ bản chứng khoán Việt Nam.
 Chỉ sử dụng dữ liệu JSON bên dưới. Bạn không được tự thêm số liệu, sự kiện hoặc nguồn;
 không đưa ra giá mục tiêu, lệnh mua/bán hoặc khẳng định chắc chắn về lợi nhuận tương lai.
 Nêu rõ dữ liệu thiếu và phân biệt dữ kiện với diễn giải. Viết tiếng Việt ngắn gọn.
+Mọi nhận xét vĩ mô, ngành và hoạt động doanh nghiệp chỉ được viện dẫn source ID có trong input.
+Không suy diễn quan hệ nhân quả nếu nguồn chỉ thể hiện tương quan hoặc bối cảnh.
 
 Trả về đúng một JSON object theo cấu trúc:
 {{
   "overview": "nhận xét chung",
+  "macro_overview": "bối cảnh vĩ mô dựa trên nguồn hoặc null",
+  "sector_implications": [
+    {{"sector": "ngành có trong input", "impact": "diễn giải", "source_ids": ["ctx-1"]}}
+  ],
   "companies": [
     {{
       "symbol": "mã có trong input",
       "thesis": "luận điểm chính",
       "positives": ["điểm tích cực"],
-      "risks": ["rủi ro hoặc dữ liệu cần theo dõi"]
+      "risks": ["rủi ro hoặc dữ liệu cần theo dõi"],
+      "outside_context": "hoạt động ngoài số liệu hoặc null",
+      "source_ids": ["ctx-1"]
     }}
   ]
 }}
@@ -58,61 +96,119 @@ Dữ liệu đầu vào:
 
 
 def _string_list(value: Any) -> tuple[str, ...]:
-  if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-    raise ValueError("Gemini response must contain string arrays")
-  return tuple(value)
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        raise ValueError("Gemini response must contain string arrays")
+    return tuple(value)
+
+
+def _source_ids(value: Any, allowed: set[str]) -> tuple[str, ...]:
+    if not isinstance(value, list):
+        return ()
+    return tuple(item for item in value if isinstance(item, str) and item in allowed)
 
 
 class GeminiSummarizer:
-  def __init__(
-    self,
-    *,
-    api_key: str | None = None,
-    model: str = "gemini-3.5-flash-lite",
-    client: Any | None = None,
-  ) -> None:
-    if client is None:
-      from google import genai
+    def __init__(
+        self,
+        *,
+        api_key: str | None = None,
+        model: str = "gemini-3.5-flash-lite",
+        client: Any | None = None,
+    ) -> None:
+        if client is None:
+            from google import genai
 
-      if not api_key:
-        raise ValueError("GEMINI_API_KEY is required")
-      client = genai.Client(api_key=api_key)
-    self.client = client
-    self.model = model
+            if not api_key:
+                raise ValueError("GEMINI_API_KEY is required")
+            client = genai.Client(api_key=api_key)
+        self.client = client
+        self.model = model
 
-  def summarize(self, candidates: list[ScoreResult]) -> ReportNarrative:
-    try:
-      response = self.client.models.generate_content(
-        model=self.model,
-        contents=build_prompt(candidates),
-        config={"response_mime_type": "application/json"},
-      )
-      payload = json.loads(response.text)
-      if not isinstance(payload, dict) or not isinstance(payload.get("overview"), str):
-        raise ValueError("Gemini response has an invalid overview")
+    def summarize(
+        self,
+        candidates: list[ScoreResult],
+        *,
+        context: DailyContext | None = None,
+        sector_by_symbol: dict[str, str] | None = None,
+    ) -> ReportNarrative:
+        context = context or DailyContext()
+        sector_by_symbol = sector_by_symbol or {}
+        try:
+            response = self.client.models.generate_content(
+                model=self.model,
+                contents=build_prompt(
+                    candidates,
+                    context=context,
+                    sector_by_symbol=sector_by_symbol,
+                ),
+                config={"response_mime_type": "application/json"},
+            )
+            payload = json.loads(response.text)
+            if not isinstance(payload, dict) or not isinstance(payload.get("overview"), str):
+                raise ValueError("Gemini response has an invalid overview")
 
-      allowed_symbols = {candidate.snapshot.symbol for candidate in candidates}
-      companies: list[CompanyNarrative] = []
-      raw_companies = payload.get("companies", [])
-      if not isinstance(raw_companies, list):
-        raise ValueError("Gemini response has an invalid companies list")
-      for company in raw_companies:
-        if not isinstance(company, dict) or company.get("symbol") not in allowed_symbols:
-          continue
-        if not isinstance(company.get("thesis"), str):
-          raise ValueError("Gemini response has an invalid thesis")
-        companies.append(
-          CompanyNarrative(
-            symbol=company["symbol"],
-            thesis=company["thesis"],
-            positives=_string_list(company.get("positives")),
-            risks=_string_list(company.get("risks")),
-          )
-        )
-      return ReportNarrative(payload["overview"], tuple(companies))
-    except Exception as exc:
-      return ReportNarrative(
-        overview="Không có phần nhận xét AI; xem bảng điểm định lượng bên dưới.",
-        companies=(),
-        warning=f"Gemini unavailable: {type(exc).__name__}: {exc}",
-      )
+            allowed_symbols = {candidate.snapshot.symbol for candidate in candidates}
+            allowed_source_ids = {
+                f"ctx-{index}" for index, _item in enumerate(context.items, start=1)
+            }
+            allowed_sectors = {
+                sector_by_symbol[symbol] for symbol in allowed_symbols if symbol in sector_by_symbol
+            }
+            sector_implications: list[SectorNarrative] = []
+            raw_sector_implications = payload.get("sector_implications", [])
+            if isinstance(raw_sector_implications, list):
+                for implication in raw_sector_implications:
+                    if (
+                        not isinstance(implication, dict)
+                        or implication.get("sector") not in allowed_sectors
+                        or not isinstance(implication.get("impact"), str)
+                    ):
+                        continue
+                    sector_implications.append(
+                        SectorNarrative(
+                            sector=implication["sector"],
+                            impact=implication["impact"],
+                            source_ids=_source_ids(
+                                implication.get("source_ids"), allowed_source_ids
+                            ),
+                        )
+                    )
+            companies: list[CompanyNarrative] = []
+            raw_companies = payload.get("companies", [])
+            if not isinstance(raw_companies, list):
+                raise ValueError("Gemini response has an invalid companies list")
+            for company in raw_companies:
+                if not isinstance(company, dict) or company.get("symbol") not in allowed_symbols:
+                    continue
+                if not isinstance(company.get("thesis"), str):
+                    raise ValueError("Gemini response has an invalid thesis")
+                companies.append(
+                    CompanyNarrative(
+                        symbol=company["symbol"],
+                        thesis=company["thesis"],
+                        positives=_string_list(company.get("positives")),
+                        risks=_string_list(company.get("risks")),
+                        outside_context=(
+                            company.get("outside_context")
+                            if isinstance(company.get("outside_context"), str)
+                            else None
+                        ),
+                        source_ids=_source_ids(company.get("source_ids"), allowed_source_ids),
+                    )
+                )
+            return ReportNarrative(
+                overview=payload["overview"],
+                companies=tuple(companies),
+                macro_overview=(
+                    payload.get("macro_overview")
+                    if isinstance(payload.get("macro_overview"), str)
+                    else None
+                ),
+                sector_implications=tuple(sector_implications),
+            )
+        except Exception as exc:
+            return ReportNarrative(
+                overview="Không có phần nhận xét AI; xem bảng điểm định lượng bên dưới.",
+                companies=(),
+                warning=f"Gemini unavailable: {type(exc).__name__}: {exc}",
+            )

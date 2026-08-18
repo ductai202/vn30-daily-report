@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Literal
 
 CompanyType = Literal["bank", "non_financial"]
@@ -9,6 +10,25 @@ class NewsItem:
     title: str
     published_at: str | None = None
     url: str | None = None
+
+
+@dataclass(frozen=True)
+class ContextItem:
+    title: str
+    source: str
+    url: str
+    published_at: datetime
+    retrieved_at: datetime
+    kind: str
+    topic: str
+    symbols: tuple[str, ...] = ()
+    relevant_sectors: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class DailyContext:
+    items: tuple[ContextItem, ...] = ()
+    errors: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -47,6 +67,15 @@ class CompanyNarrative:
     thesis: str
     positives: tuple[str, ...]
     risks: tuple[str, ...]
+    outside_context: str | None = None
+    source_ids: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class SectorNarrative:
+    sector: str
+    impact: str
+    source_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -54,6 +83,8 @@ class ReportNarrative:
     overview: str
     companies: tuple[CompanyNarrative, ...]
     warning: str | None = None
+    macro_overview: str | None = None
+    sector_implications: tuple[SectorNarrative, ...] = ()
 
 
 @dataclass(frozen=True)

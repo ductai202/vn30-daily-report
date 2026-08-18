@@ -1,5 +1,13 @@
+from datetime import UTC, datetime
+
 from vn30_report.ai_summary import GeminiSummarizer, build_prompt
-from vn30_report.models import FundamentalSnapshot, NewsItem, ScoreResult
+from vn30_report.models import (
+    ContextItem,
+    DailyContext,
+    FundamentalSnapshot,
+    NewsItem,
+    ScoreResult,
+)
 
 
 def test_gemini_summarizer_defaults_to_current_model() -> None:
@@ -71,3 +79,79 @@ def test_gemini_failure_returns_quantitative_report_fallback() -> None:
     assert narrative.companies == ()
     assert narrative.warning is not None
     assert "quota exceeded" in narrative.warning
+
+
+def test_prompt_includes_sourced_macro_context_and_candidate_sector() -> None:
+    snapshot = FundamentalSnapshot("FPT", "FPT", "non_financial", "2026-Q2", {"roe": 0.25})
+    context = DailyContext(
+        (
+            ContextItem(
+                "FDI công nghệ tăng",
+                "Báo Kinh tế",
+                "https://example.com/fdi",
+                datetime(2026, 8, 18, tzinfo=UTC),
+                datetime(2026, 8, 18, tzinfo=UTC),
+                "macro",
+                "growth",
+                relevant_sectors=("technology",),
+            ),
+        )
+    )
+
+    prompt = build_prompt(
+        [ScoreResult(snapshot, 75.0, 0.8)],
+        context=context,
+        sector_by_symbol={"FPT": "technology"},
+    )
+
+    assert '"id": "ctx-1"' in prompt
+    assert '"source": "Báo Kinh tế"' in prompt
+    assert '"sector": "technology"' in prompt
+    assert "chỉ được viện dẫn source ID" in prompt
+
+
+def test_gemini_summarizer_filters_unknown_context_references() -> None:
+    snapshot = FundamentalSnapshot("FPT", "FPT", "non_financial", "2026-Q2", {"roe": 0.25})
+    candidate = ScoreResult(snapshot, 75.0, 0.8)
+    context = DailyContext(
+        (
+            ContextItem(
+                "FDI công nghệ tăng",
+                "Báo Kinh tế",
+                "https://example.com/fdi",
+                datetime(2026, 8, 18, tzinfo=UTC),
+                datetime(2026, 8, 18, tzinfo=UTC),
+                "macro",
+                "growth",
+                relevant_sectors=("technology",),
+            ),
+        )
+    )
+
+    class Models:
+        def generate_content(self, **_kwargs):
+            return type(
+                "Response",
+                (),
+                {
+                    "text": (
+                        '{"overview":"Tổng quan","macro_overview":"FDI tích cực.",'
+                        '"sector_implications":[{"sector":"technology",'
+                        '"impact":"Nhu cầu có thể tăng.","source_ids":["ctx-1","ctx-999"]}],'
+                        '"companies":[{"symbol":"FPT","thesis":"Hiệu quả tốt.",'
+                        '"positives":[],"risks":[],"outside_context":"Có hợp đồng mới.",'
+                        '"source_ids":["ctx-999"]}]}'
+                    )
+                },
+            )()
+
+    client = type("Client", (), {"models": Models()})()
+    narrative = GeminiSummarizer(client=client).summarize(
+        [candidate],
+        context=context,
+        sector_by_symbol={"FPT": "technology"},
+    )
+
+    assert narrative.macro_overview == "FDI tích cực."
+    assert narrative.sector_implications[0].source_ids == ("ctx-1",)
+    assert narrative.companies[0].source_ids == ()

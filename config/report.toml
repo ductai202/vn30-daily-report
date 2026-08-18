@@ -10,3 +10,71 @@ fallback_symbols = [
     "LPB", "MBB", "MSN", "MWG", "PLX", "SAB", "SHB", "SSB", "SSI", "STB",
     "TCB", "VCB", "VHM", "VIB", "VIC", "VJC", "VNM", "VPB", "VRE", "POW",
 ]
+
+[resilience]
+kbs_probe_timeout_seconds = 5
+financial_cache_max_age_days = 14
+financial_cache_path = ".cache/vn30-fundamentals.json"
+
+[context]
+enabled = true
+timeout_seconds = 8
+lookback_hours = 48
+max_items_per_source = 10
+company_search_enabled = true
+
+[[context.feeds]]
+name = "VnExpress Kinh doanh"
+url = "https://vnexpress.net/rss/kinh-doanh.rss"
+kind = "macro"
+topic = "economy"
+
+[[context.macro_queries]]
+query = "kinh tế Việt Nam lãi suất tín dụng tỷ giá ngân hàng"
+topic = "monetary"
+
+[[context.macro_queries]]
+query = "Việt Nam CPI GDP FDI xuất nhập khẩu đầu tư công"
+topic = "growth"
+
+[[context.macro_queries]]
+query = "giá dầu vàng thép hàng hóa Việt Nam"
+topic = "commodities"
+
+[context.sector_by_symbol]
+ACB = "banking"
+BCM = "real_estate"
+BID = "banking"
+BVH = "insurance"
+CTG = "banking"
+FPT = "technology"
+GAS = "energy"
+GVR = "materials"
+HDB = "banking"
+HPG = "materials"
+LPB = "banking"
+MBB = "banking"
+MSN = "consumer"
+MWG = "retail"
+PLX = "energy"
+POW = "utilities"
+SAB = "consumer"
+SHB = "banking"
+SSB = "banking"
+SSI = "securities"
+STB = "banking"
+TCB = "banking"
+VCB = "banking"
+VHM = "real_estate"
+VIB = "banking"
+VIC = "conglomerate"
+VJC = "transport"
+VNM = "consumer"
+VPB = "banking"
+VRE = "real_estate"
+
+[context.sectors_by_topic]
+monetary = ["banking", "real_estate", "securities", "insurance"]
+growth = ["technology", "materials", "retail", "consumer", "transport", "real_estate"]
+commodities = ["energy", "materials", "utilities", "consumer", "transport"]
+economy = ["banking", "real_estate", "securities", "consumer", "retail", "technology"]

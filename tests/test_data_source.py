@@ -1,7 +1,11 @@
+from datetime import UTC, datetime
+
 import pandas as pd
 import pytest
 
+from vn30_report.cache import SnapshotCache
 from vn30_report.data_source import VnstockDataSource, build_snapshot
+from vn30_report.resilience import SourceHealth
 
 
 def frame(rows: dict[str, tuple[float, float]]) -> pd.DataFrame:
@@ -147,9 +151,7 @@ def test_vnstock_source_collects_index_members_and_financial_reports() -> None:
     class Reference:
         index = Index()
 
-    collection = VnstockDataSource(
-        reference=Reference(), fundamental=Fundamental()
-    ).collect()
+    collection = VnstockDataSource(reference=Reference(), fundamental=Fundamental()).collect()
 
     assert not collection.errors
     assert collection.snapshots[0].symbol == "FPT"
@@ -174,15 +176,105 @@ def test_vnstock_source_accepts_series_index_members() -> None:
     class Reference:
         index = Index()
 
-    collection = VnstockDataSource(
-        reference=Reference(), fundamental=Fundamental()
-    ).collect()
+    collection = VnstockDataSource(reference=Reference(), fundamental=Fundamental()).collect()
 
     assert not collection.errors
     assert [snapshot.symbol for snapshot in collection.snapshots] == ["FPT", "VCB"]
 
 
-def test_vnstock_source_enriches_snapshot_with_market_history_and_news() -> None:
+def test_vnstock_source_skips_all_calls_when_kbs_probe_fails() -> None:
+    calls: list[str] = []
+
+    class Index:
+        def members(self, **_kwargs):
+            calls.append("members")
+            return pd.Series(["FPT"], name="symbol")
+
+    class Reference:
+        index = Index()
+
+    class Fundamental:
+        def equity(self, _symbol: str):
+            calls.append("fundamental")
+            raise AssertionError("KBS must not be called while circuit is open")
+
+    collection = VnstockDataSource(
+        reference=Reference(),
+        fundamental=Fundamental(),
+        fallback_symbols=("FPT",),
+        health_probe=lambda: SourceHealth("KBS", False, "connect timeout"),
+    ).collect()
+
+    assert calls == []
+    assert collection.snapshots == ()
+    assert collection.errors == ("KBS unavailable: connect timeout",)
+
+
+def test_vnstock_source_uses_cached_fundamentals_when_kbs_probe_fails(tmp_path) -> None:
+    cache = SnapshotCache(tmp_path / "fundamentals.json")
+    cache.save(
+        build_snapshot(
+            symbol="FPT",
+            company_name="FPT",
+            company_type="non_financial",
+            ratios=frame({"roe": (22.0, 25.0), "pe_ratio": (18.0, 17.0)}),
+            income=frame({}),
+            balance=frame({}),
+            cash_flow=frame({}),
+        ),
+        fetched_at=datetime(2026, 8, 17, tzinfo=UTC),
+    )
+
+    collection = VnstockDataSource(
+        reference=object(),
+        fundamental=object(),
+        fallback_symbols=("FPT", "VCB"),
+        health_probe=lambda: SourceHealth("KBS", False, "connect timeout"),
+        cache=cache,
+        now=lambda: datetime(2026, 8, 18, tzinfo=UTC),
+    ).collect()
+
+    assert [snapshot.symbol for snapshot in collection.snapshots] == ["FPT"]
+    assert "1 ngày tuổi" in collection.snapshots[0].warnings[-1]
+    assert "1/2 mã từ cache" in collection.errors[-1]
+
+
+def test_vnstock_source_opens_circuit_after_first_mid_run_connection_failure() -> None:
+    calls: list[str] = []
+
+    class Equity:
+        def ratios(self, **_kwargs):
+            calls.append("ratios")
+            raise ConnectionError("connect timeout")
+
+        def income_statement(self, **_kwargs):
+            calls.append("income_statement")
+            return frame({})
+
+    class Fundamental:
+        def equity(self, symbol: str) -> Equity:
+            calls.append(f"equity:{symbol}")
+            return Equity()
+
+    class Index:
+        def members(self, **_kwargs):
+            return pd.Series(["FPT", "VCB"], name="symbol")
+
+    class Reference:
+        index = Index()
+
+    collection = VnstockDataSource(
+        reference=Reference(),
+        fundamental=Fundamental(),
+        health_probe=lambda: SourceHealth("KBS", True, "HTTP 200"),
+    ).collect()
+
+    assert calls == ["equity:FPT", "ratios"]
+    assert collection.snapshots == ()
+    assert collection.errors[0].startswith("KBS unavailable during FPT")
+
+
+def test_vnstock_source_enriches_snapshot_with_market_history() -> None:
     empty = frame({})
 
     class EquityFundamental:
@@ -206,10 +298,6 @@ def test_vnstock_source_enriches_snapshot_with_market_history_and_news() -> None
         def equity(self, _symbol: str) -> EquityMarket:
             return EquityMarket()
 
-    class Company:
-        def news(self):
-            return pd.DataFrame([{"title": "Kết quả kinh doanh mới", "publish_date": "2026-08-18"}])
-
     class Index:
         def members(self, **_kwargs):
             return pd.DataFrame([{"symbol": "FPT"}])
@@ -217,15 +305,59 @@ def test_vnstock_source_enriches_snapshot_with_market_history_and_news() -> None
     class Reference:
         index = Index()
 
-        def company(self, _symbol: str) -> Company:
-            return Company()
-
     collection = VnstockDataSource(
         reference=Reference(), fundamental=Fundamental(), market=Market()
     ).collect()
 
     assert collection.snapshots[0].latest_price == 105
-    assert collection.snapshots[0].news[0].title == "Kết quả kinh doanh mới"
+    assert collection.snapshots[0].news == ()
+
+
+def test_vnstock_source_collects_corporate_context_only_for_requested_symbols() -> None:
+    calls: list[str] = []
+
+    class Company:
+        def news(self):
+            calls.append("FPT:news")
+            return pd.DataFrame(
+                [
+                    {
+                        "title": "FPT ký hợp đồng mới",
+                        "publish_date": "2026-08-18T01:00:00+00:00",
+                    }
+                ]
+            )
+
+        def events(self):
+            calls.append("FPT:events")
+            return pd.DataFrame(
+                [
+                    {
+                        "title": "FPT chốt quyền cổ tức",
+                        "date": "2026-08-18T02:00:00+00:00",
+                    }
+                ]
+            )
+
+        def insider_trading(self):
+            calls.append("FPT:insider")
+            return pd.DataFrame()
+
+    class Reference:
+        def company(self, symbol: str) -> Company:
+            assert symbol == "FPT"
+            return Company()
+
+    source = VnstockDataSource(reference=Reference(), fundamental=object())
+
+    context = source.collect_context(companies=(("FPT", "FPT Corporation"),))
+
+    assert calls == ["FPT:news", "FPT:events", "FPT:insider"]
+    assert [item.title for item in context.items] == [
+        "FPT chốt quyền cổ tức",
+        "FPT ký hợp đồng mới",
+    ]
+    assert all(item.symbols == ("FPT",) for item in context.items)
 
 
 def test_vnstock_source_uses_configured_fallback_when_index_lookup_fails() -> None:
@@ -283,9 +415,7 @@ def test_vnstock_source_keeps_partial_snapshot_when_one_report_fails() -> None:
     class Reference:
         index = Index()
 
-    collection = VnstockDataSource(
-        reference=Reference(), fundamental=Fundamental()
-    ).collect()
+    collection = VnstockDataSource(reference=Reference(), fundamental=Fundamental()).collect()
 
     assert collection.snapshots[0].symbol == "FPT"
     assert any("cash_flow" in warning for warning in collection.snapshots[0].warnings)
