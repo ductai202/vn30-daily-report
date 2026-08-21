@@ -5,6 +5,9 @@ from vn30_report.models import (
     ContextItem,
     DailyContext,
     FundamentalSnapshot,
+    GlossaryItem,
+    MarketIndexSnapshot,
+    MarketSnapshot,
     NewsItem,
     ReportNarrative,
     ScoreResult,
@@ -105,3 +108,40 @@ def test_report_renders_sourced_macro_sector_and_company_context() -> None:
     assert "Hoạt động doanh nghiệp đáng chú ý" in html
     assert 'href="https://example.com/fdi"' in html
     assert "Nguồn lỗi: ConnectTimeout" in html
+
+
+def test_report_renders_beginner_friendly_market_dashboard() -> None:
+    snapshot = FundamentalSnapshot("FPT", "FPT", "non_financial", "2026-Q2", {"roe": 0.25})
+    context = DailyContext(
+        market=MarketSnapshot(
+            as_of="2026-08-21",
+            indices=(MarketIndexSnapshot("VNINDEX", 1515.0, 0.01, 24_000.0, 20_000.0),),
+            advancers=20,
+            decliners=8,
+            unchanged=2,
+            leading_sectors=("technology",),
+            lagging_sectors=("real_estate",),
+        )
+    )
+    narrative = ReportNarrative(
+        "Tổng quan",
+        (),
+        quick_takeaways=("VN-Index tăng trong phiên gần nhất.",),
+        market_view="Tích cực nhưng cần theo dõi thanh khoản.",
+        watch_items=("Theo dõi độ rộng thị trường.",),
+        glossary=(GlossaryItem("ROE", "Lợi nhuận trên vốn chủ sở hữu."),),
+    )
+
+    html = render_report(
+        [ScoreResult(snapshot, 75.0, 0.8)],
+        narrative,
+        collection_errors=(),
+        generated_at=datetime(2026, 8, 22, 7, 30),
+        context=context,
+    )
+
+    assert "Đọc nhanh trong 2 phút" in html
+    assert "Dashboard thị trường" in html
+    assert "20 tăng · 8 giảm · 2 đứng giá" in html
+    assert "Công nghệ" in html
+    assert "Từ điển nhanh" in html

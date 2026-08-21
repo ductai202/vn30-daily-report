@@ -11,10 +11,54 @@ from xml.etree import ElementTree
 
 import requests
 
-from vn30_report.models import ContextItem, DailyContext
+from vn30_report.models import ContextItem, DailyContext, SourceTier
 
 GOOGLE_NEWS_SEARCH_URL = "https://news.google.com/rss/search"
 MAX_RESPONSE_BYTES = 1_000_000
+OFFICIAL_DOMAINS = ("sbv.gov.vn", "nso.gov.vn", "gso.gov.vn", "hsx.vn", "ssc.gov.vn")
+OFFICIAL_SOURCE_TERMS = (
+    "ngân hàng nhà nước",
+    "cơ quan thống kê",
+    "tổng cục thống kê",
+    "sở giao dịch chứng khoán",
+    "ủy ban chứng khoán",
+)
+ESTABLISHED_MEDIA_TERMS = (
+    "vnexpress",
+    "vietnamplus",
+    "báo đầu tư",
+    "thời báo ngân hàng",
+    "báo chính phủ",
+)
+EXCLUDED_CONTEXT_TERMS = (
+    "vietlott",
+    "xổ số",
+    "trúng thưởng",
+    "robot hình người",
+    "rác nhựa",
+    "sao việt",
+)
+FINANCIAL_TERMS = (
+    "chứng khoán",
+    "lãi suất",
+    "tín dụng",
+    "tỷ giá",
+    "cpi",
+    "gdp",
+    "fdi",
+    "xuất khẩu",
+    "nhập khẩu",
+    "đầu tư công",
+    "thuế",
+    "doanh nghiệp",
+    "ngân hàng",
+    "bất động sản",
+    "dầu",
+    "vàng",
+    "thép",
+    "thanh khoản",
+    "khối ngoại",
+)
 
 
 @dataclass(frozen=True)
@@ -71,11 +115,37 @@ def _normalized_title(title: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", normalized).strip()
 
 
+def _source_tier(source: str, url: str, kind: str) -> SourceTier:
+    haystack = f"{source} {url}".lower()
+    if any(term in haystack for term in OFFICIAL_DOMAINS + OFFICIAL_SOURCE_TERMS):
+        return "official"
+    if kind == "company":
+        return "company"
+    if any(term in haystack for term in ESTABLISHED_MEDIA_TERMS):
+        return "established_media"
+    return "aggregator"
+
+
+def _relevance(title: str, summary: str | None, tier: SourceTier, kind: str) -> float:
+    haystack = f"{title} {summary or ''}".lower()
+    if kind != "company" and any(term in haystack for term in EXCLUDED_CONTEXT_TERMS):
+        return -1.0
+    matches = sum(term in haystack for term in FINANCIAL_TERMS)
+    tier_bonus = {"official": 3.0, "company": 2.5, "established_media": 1.5}.get(
+        tier, 0.5
+    )
+    return tier_bonus + min(matches, 4) * 0.75
+
+
+def _item_rank(item: ContextItem) -> tuple[float, datetime]:
+    return (item.relevance_score, item.published_at)
+
+
 def _deduplicate(items: list[ContextItem]) -> tuple[ContextItem, ...]:
     seen_urls: set[str] = set()
     seen_titles: set[str] = set()
     unique: list[ContextItem] = []
-    for item in items:
+    for item in sorted(items, key=_item_rank, reverse=True):
         canonical_url = _canonical_url(item.url)
         normalized_title = _normalized_title(item.title)
         if canonical_url in seen_urls or normalized_title in seen_titles:
@@ -83,7 +153,7 @@ def _deduplicate(items: list[ContextItem]) -> tuple[ContextItem, ...]:
         seen_urls.add(canonical_url)
         seen_titles.add(normalized_title)
         unique.append(item)
-    unique.sort(key=lambda item: item.published_at, reverse=True)
+    unique.sort(key=_item_rank, reverse=True)
     return tuple(unique)
 
 
@@ -121,6 +191,7 @@ class RssContextCollector:
         lookback_hours: int = 48,
         max_items_per_source: int = 10,
         company_search_enabled: bool = False,
+        max_total_items: int = 12,
     ) -> None:
         self.feeds = feeds
         self.macro_queries = macro_queries
@@ -131,6 +202,7 @@ class RssContextCollector:
         self.lookback_hours = lookback_hours
         self.max_items_per_source = max_items_per_source
         self.company_search_enabled = company_search_enabled
+        self.max_total_items = max_total_items
 
     def _company_feed(self, symbol: str, company_name: str) -> ContextFeed:
         query = f'"{symbol}" "{company_name}" chứng khoán'
@@ -162,6 +234,11 @@ class RssContextCollector:
             source = _text(entry, "source") or feed.name
             if not title or not url or published_at is None or published_at < cutoff:
                 continue
+            summary = _summary(entry)
+            source_tier = _source_tier(source, url, feed.kind)
+            relevance_score = _relevance(title, summary, source_tier, feed.kind)
+            if relevance_score < 0:
+                continue
             items.append(
                 ContextItem(
                     title=title,
@@ -173,7 +250,17 @@ class RssContextCollector:
                     topic=feed.topic,
                     symbols=symbols,
                     relevant_sectors=self.sectors_by_topic.get(feed.topic, ()),
-                    summary=_summary(entry),
+                    summary=summary,
+                    source_tier=source_tier,
+                    relevance_score=relevance_score,
+                    importance=(
+                        "high"
+                        if relevance_score >= 4
+                        else "medium"
+                        if relevance_score >= 2
+                        else "low"
+                    ),
+                    confidence="high" if source_tier in {"official", "company"} else "medium",
                 )
             )
             if len(items) >= self.max_items_per_source:
@@ -197,4 +284,12 @@ class RssContextCollector:
             except Exception as exc:
                 errors.append(f"{feed.name}: {type(exc).__name__}: {exc}")
 
-        return DailyContext(_deduplicate(collected), tuple(errors))
+        unique = _deduplicate(collected)
+        macro_items = [item for item in unique if item.kind == "macro"][: self.max_total_items]
+        company_items: list[ContextItem] = []
+        for symbol, _company_name in companies:
+            symbol_items = [item for item in unique if symbol in item.symbols][:2]
+            company_items.extend(
+                item for item in symbol_items if item not in company_items
+            )
+        return DailyContext(tuple(macro_items + company_items), tuple(errors))

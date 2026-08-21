@@ -3,7 +3,7 @@ name: Daily VN30 report
 on:
   workflow_dispatch:
   schedule:
-    - cron: "55 7 * * *"
+    - cron: "30 7 * * 1-5"
       timezone: "Asia/Ho_Chi_Minh"
 
 permissions:

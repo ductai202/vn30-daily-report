@@ -35,10 +35,38 @@ BANK_RULES = {
     "pb": MetricRule(5, 3.0, 1.0, "lower"),
 }
 
+SECURITIES_RULES = {
+    "revenue_growth": MetricRule(15, 0.0, 0.20),
+    "profit_growth": MetricRule(25, 0.0, 0.25),
+    "roe": MetricRule(20, 0.08, 0.20),
+    "net_margin": MetricRule(10, 0.10, 0.30),
+    "pe": MetricRule(15, 25.0, 10.0, "lower"),
+    "pb": MetricRule(15, 4.0, 1.2, "lower"),
+}
+
+INSURANCE_RULES = {
+    "revenue_growth": MetricRule(15, 0.0, 0.15),
+    "profit_growth": MetricRule(20, 0.0, 0.20),
+    "roe": MetricRule(20, 0.06, 0.18),
+    "net_margin": MetricRule(10, 0.03, 0.12),
+    "debt_to_equity": MetricRule(10, 5.0, 1.0, "lower"),
+    "pe": MetricRule(15, 30.0, 12.0, "lower"),
+    "pb": MetricRule(10, 4.0, 1.2, "lower"),
+}
+
+
+def _rules_for(company_type: str) -> dict[str, MetricRule]:
+    if company_type == "bank":
+        return BANK_RULES
+    if company_type == "securities":
+        return SECURITIES_RULES
+    if company_type == "insurance":
+        return INSURANCE_RULES
+    return NON_FINANCIAL_RULES
+
 
 def required_metric_names(company_type: str) -> tuple[str, ...]:
-    rules = BANK_RULES if company_type == "bank" else NON_FINANCIAL_RULES
-    return tuple(rules)
+    return tuple(_rules_for(company_type))
 
 
 def _metric_score(value: float, rule: MetricRule) -> float:
@@ -50,7 +78,7 @@ def _metric_score(value: float, rule: MetricRule) -> float:
 
 
 def score_snapshot(snapshot: FundamentalSnapshot) -> ScoreResult:
-    rules = BANK_RULES if snapshot.company_type == "bank" else NON_FINANCIAL_RULES
+    rules = _rules_for(snapshot.company_type)
     available: list[MetricScore] = []
 
     for name, rule in rules.items():

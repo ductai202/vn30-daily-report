@@ -45,3 +45,25 @@ def test_candidate_selection_requires_score_and_data_coverage() -> None:
     )
 
     assert [candidate.snapshot.symbol for candidate in candidates] == ["DDD", "AAA"]
+
+
+def test_securities_company_uses_sector_specific_rules() -> None:
+    snapshot = FundamentalSnapshot(
+        "SSI",
+        "SSI Securities",
+        "securities",
+        "2026-Q2",
+        {
+            "revenue_growth": 0.22,
+            "profit_growth": 0.30,
+            "roe": 0.18,
+            "net_margin": 0.28,
+            "pe": 11.0,
+            "pb": 1.5,
+        },
+    )
+
+    result = score_snapshot(snapshot)
+
+    assert result.coverage == 1.0
+    assert result.total_score >= 75

@@ -37,6 +37,20 @@ METRIC_LABELS = {
     "non_performing_loan_ratio": "Nợ xấu",
     "loan_loss_reserve_ratio": "Bao phủ nợ xấu",
 }
+SECTOR_LABELS = {
+    "banking": "Ngân hàng",
+    "real_estate": "Bất động sản",
+    "insurance": "Bảo hiểm",
+    "technology": "Công nghệ",
+    "energy": "Năng lượng",
+    "materials": "Vật liệu",
+    "consumer": "Tiêu dùng",
+    "retail": "Bán lẻ",
+    "securities": "Chứng khoán",
+    "transport": "Vận tải",
+    "utilities": "Tiện ích",
+    "conglomerate": "Tập đoàn đa ngành",
+}
 SOURCE_REF_RE = re.compile(r"(?:\\?\[)+ctx-(\d+)(?:\\?\])+")
 
 
@@ -85,6 +99,7 @@ def render_report(
     )
     environment.filters["metric"] = _format_metric
     environment.filters["metric_label"] = lambda name: METRIC_LABELS.get(name, name)
+    environment.filters["sector_label"] = lambda name: SECTOR_LABELS.get(name, name)
     environment.filters["safe_url"] = _safe_url
     template = environment.get_template("report.html")
     context = context or DailyContext()
@@ -97,6 +112,24 @@ def render_report(
             _linkify_source_refs(narrative.macro_overview, context_sources)
             if narrative.macro_overview
             else None
+        ),
+        quick_takeaways=tuple(
+            _linkify_source_refs(item, context_sources) for item in narrative.quick_takeaways
+        ),
+        market_view=(
+            _linkify_source_refs(narrative.market_view, context_sources)
+            if narrative.market_view
+            else None
+        ),
+        watch_items=tuple(
+            _linkify_source_refs(item, context_sources) for item in narrative.watch_items
+        ),
+        glossary=tuple(
+            replace(
+                item,
+                explanation=_linkify_source_refs(item.explanation, context_sources),
+            )
+            for item in narrative.glossary
         ),
         companies=tuple(
             replace(
@@ -111,6 +144,33 @@ def render_report(
                 outside_context=(
                     _linkify_source_refs(company.outside_context, context_sources)
                     if company.outside_context
+                    else None
+                ),
+                business_summary=(
+                    _linkify_source_refs(company.business_summary, context_sources)
+                    if company.business_summary
+                    else None
+                ),
+                financial_change=(
+                    _linkify_source_refs(company.financial_change, context_sources)
+                    if company.financial_change
+                    else None
+                ),
+                recent_operations=tuple(
+                    _linkify_source_refs(item, context_sources)
+                    for item in company.recent_operations
+                ),
+                plain_language_explanation=(
+                    _linkify_source_refs(company.plain_language_explanation, context_sources)
+                    if company.plain_language_explanation
+                    else None
+                ),
+                watch_items=tuple(
+                    _linkify_source_refs(item, context_sources) for item in company.watch_items
+                ),
+                data_quality=(
+                    _linkify_source_refs(company.data_quality, context_sources)
+                    if company.data_quality
                     else None
                 ),
             )
@@ -149,4 +209,5 @@ def render_report(
         context_sources=context_sources,
         brief_by_source=brief_by_source,
         sector_by_symbol=sector_by_symbol,
+        sector_labels=SECTOR_LABELS,
     )

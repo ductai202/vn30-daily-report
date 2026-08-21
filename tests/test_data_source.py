@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 
 from vn30_report.cache import SnapshotCache
-from vn30_report.data_source import VnstockDataSource, build_snapshot
+from vn30_report.data_source import VnstockDataSource, _index_snapshot, build_snapshot
 from vn30_report.resilience import SourceHealth
 
 
@@ -108,6 +108,23 @@ def test_non_positive_valuation_multiples_are_treated_as_missing() -> None:
 
     assert snapshot.metrics["pe"] is None
     assert snapshot.metrics["pb"] is None
+
+
+def test_index_snapshot_calculates_change_and_turnover_ratio_inputs() -> None:
+    history = pd.DataFrame(
+        [
+            {"time": "2026-08-20", "close": 1_500.0, "value": 20_000.0},
+            {"time": "2026-08-21", "close": 1_515.0, "value": 24_000.0},
+        ]
+    )
+
+    snapshot = _index_snapshot("VNINDEX", history)
+
+    assert snapshot is not None
+    assert snapshot.close == 1_515.0
+    assert snapshot.change_percent == pytest.approx(0.01)
+    assert snapshot.turnover == 24_000.0
+    assert snapshot.average_turnover_20d == 22_000.0
 
 
 def test_build_snapshot_includes_latest_price_change_and_recent_news() -> None:

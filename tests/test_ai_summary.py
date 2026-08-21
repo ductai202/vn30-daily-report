@@ -5,6 +5,8 @@ from vn30_report.models import (
     ContextItem,
     DailyContext,
     FundamentalSnapshot,
+    MarketIndexSnapshot,
+    MarketSnapshot,
     NewsItem,
     ScoreResult,
 )
@@ -155,3 +157,53 @@ def test_gemini_summarizer_filters_unknown_context_references() -> None:
     assert narrative.macro_overview == "FDI tích cực."
     assert narrative.sector_implications[0].source_ids == ("ctx-1",)
     assert narrative.companies[0].source_ids == ()
+
+
+def test_prompt_includes_market_dashboard_data() -> None:
+    snapshot = FundamentalSnapshot("FPT", "FPT", "non_financial", "2026-Q2", {"roe": 0.25})
+    context = DailyContext(
+        market=MarketSnapshot(
+            "2026-08-21",
+            (MarketIndexSnapshot("VNINDEX", 1515.0, 0.01, 24_000.0, 20_000.0),),
+            advancers=20,
+            decliners=8,
+            unchanged=2,
+        )
+    )
+
+    prompt = build_prompt([ScoreResult(snapshot, 75.0, 0.8)], context=context)
+
+    assert '"symbol": "VNINDEX"' in prompt
+    assert '"advancers": 20' in prompt
+    assert "người mới tìm hiểu tài chính" in prompt
+
+
+def test_gemini_summarizer_parses_reader_aids_and_company_operations() -> None:
+    snapshot = FundamentalSnapshot("FPT", "FPT", "non_financial", "2026-Q2", {"roe": 0.25})
+    candidate = ScoreResult(snapshot, 75.0, 0.8)
+
+    class Models:
+        def generate_content(self, **_kwargs):
+            return type(
+                "Response",
+                (),
+                {
+                    "text": (
+                        '{"overview":"Tổng quan","quick_takeaways":["Ý chính"],'
+                        '"market_view":"Trung tính","watch_items":["Thanh khoản"],'
+                        '"glossary":[{"term":"ROE","explanation":"Lợi nhuận trên vốn."}],'
+                        '"companies":[{"symbol":"FPT","thesis":"Ổn định",'
+                        '"positives":[],"risks":[],"business_summary":"Công nghệ",'
+                        '"recent_operations":["Ký hợp đồng mới"],'
+                        '"watch_items":["Doanh thu quốc tế"]}]}'
+                    )
+                },
+            )()
+
+    narrative = GeminiSummarizer(
+        client=type("Client", (), {"models": Models()})()
+    ).summarize([candidate])
+
+    assert narrative.quick_takeaways == ("Ý chính",)
+    assert narrative.glossary[0].term == "ROE"
+    assert narrative.companies[0].recent_operations == ("Ký hợp đồng mới",)
