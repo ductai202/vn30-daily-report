@@ -17,7 +17,7 @@ class ReportRun:
     context: DailyContext
 
 
-def _daily_spotlight(results: list[ScoreResult], generated_at: datetime) -> ScoreResult | None:
+def _reportable_results(results: list[ScoreResult]) -> list[ScoreResult]:
     reportable = [
         result
         for result in results
@@ -25,10 +25,11 @@ def _daily_spotlight(results: list[ScoreResult], generated_at: datetime) -> Scor
         or result.snapshot.latest_price is not None
         or bool(result.snapshot.news)
     ]
-    if not reportable:
-        return None
-    reportable.sort(key=lambda result: result.snapshot.symbol)
-    return reportable[generated_at.date().toordinal() % len(reportable)]
+    return sorted(
+        reportable,
+        key=lambda result: (result.total_score, result.coverage, result.snapshot.symbol),
+        reverse=True,
+    )
 
 
 def generate_report(
@@ -62,12 +63,14 @@ def generate_report(
             sum(result.coverage for result in scored) / len(scored) if scored else 0.0
         ),
     )
-    candidates = qualified
-    spotlight = None
-    if not candidates:
-        spotlight = _daily_spotlight(scored, generated_at)
-        if spotlight is not None:
-            candidates = [spotlight]
+    candidates = list(qualified)
+    qualified_symbols = {result.snapshot.symbol for result in qualified}
+    supplemental = [
+        result
+        for result in _reportable_results(scored)
+        if result.snapshot.symbol not in qualified_symbols
+    ][: max(0, limit - len(candidates))]
+    candidates.extend(supplemental)
 
     context = DailyContext()
     if context_source is not None:
@@ -88,11 +91,12 @@ def generate_report(
                 context=context,
                 sector_by_symbol=sector_by_symbol or {},
             )
-        if spotlight is not None:
+        if supplemental:
             spotlight_warning = (
-                f"{spotlight.snapshot.symbol} là mã tiêu điểm luân phiên và không đạt bộ lọc "
-                f"{minimum_score:.0f} điểm / {minimum_coverage:.0%} độ phủ; "
-                "nội dung chỉ để tham khảo."
+                f"{len(qualified)} mã đạt bộ lọc; báo cáo hiển thị thêm {len(supplemental)} mã "
+                f"có dữ liệu tốt nhất để đủ tối đa {limit} mã phân tích. Các mã bổ sung chưa đạt "
+                f"{minimum_score:.0f} điểm / {minimum_coverage:.0%} độ phủ và chỉ mang tính "
+                "tham khảo."
             )
             warning = (
                 f"{spotlight_warning} {narrative.warning}"

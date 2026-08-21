@@ -83,9 +83,9 @@ def test_pipeline_uses_daily_spotlight_when_no_company_meets_filter() -> None:
         limit=5,
     )
 
-    assert len(run.candidates) == 1
-    assert summarized == [run.candidates[0].snapshot.symbol]
-    assert "không đạt bộ lọc" in run.html
+    assert len(run.candidates) == 2
+    assert summarized == [candidate.snapshot.symbol for candidate in run.candidates]
+    assert "chưa đạt" in run.html
     assert "Đã đánh giá 2 mã" in run.html
     assert "2 thiếu độ phủ dữ liệu" in run.html
     assert "0 đủ dữ liệu nhưng dưới ngưỡng điểm" in run.html
