@@ -37,7 +37,7 @@ METRIC_LABELS = {
     "non_performing_loan_ratio": "Nợ xấu",
     "loan_loss_reserve_ratio": "Bao phủ nợ xấu",
 }
-SOURCE_REF_RE = re.compile(r"\[ctx-(\d+)\]")
+SOURCE_REF_RE = re.compile(r"(?:\\?\[)+ctx-(\d+)(?:\\?\])+")
 
 
 def _format_metric(value: float | None, name: str) -> str:
