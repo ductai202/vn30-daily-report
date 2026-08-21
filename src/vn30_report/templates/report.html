@@ -59,7 +59,7 @@
           <strong>{{ implication.sector }}</strong>: {{ implication.impact }}
           {% for source_id in implication.source_ids %}
             {% set source = context_sources.get(source_id) %}
-            {% if source %}<a href="{{ source.url|safe_url }}" style="color:#14532d;">Nguồn {{ source_id[4:] }}</a>{% endif %}
+            {% if source %}<a href="{{ source.url|safe_url }}" style="color:#14532d;">{{ source.title }}</a>{% endif %}
           {% endfor %}
         </p>
         {% endfor %}
@@ -123,7 +123,7 @@
           <p style="font:14px/1.55 Arial,sans-serif;"><strong>Ngoài các con số:</strong> {{ company.outside_context }}
             {% for source_id in company.source_ids %}
               {% set source = context_sources.get(source_id) %}
-              {% if source %}<a href="{{ source.url|safe_url }}" style="color:#14532d;">Nguồn {{ source_id[4:] }}</a>{% endif %}
+              {% if source %}<a href="{{ source.url|safe_url }}" style="color:#14532d;">{{ source.title }}</a>{% endif %}
             {% endfor %}
           </p>
           {% endif %}
