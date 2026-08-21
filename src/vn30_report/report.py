@@ -63,7 +63,7 @@ def _linkify_source_refs(value: str, context_sources: dict[str, object]) -> Mark
             return "[Nguồn không xác định]"
         return (
             f'<a href="{escape(_safe_url(source.url))}" style="color:#14532d;">'
-            f"Nguồn {match.group(1)}</a>"
+            f"{escape(source.title)}</a>"
         )
 
     return Markup(SOURCE_REF_RE.sub(replace_ref, escaped))
