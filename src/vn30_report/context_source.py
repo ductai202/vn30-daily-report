@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
+from html import unescape
 from typing import Any
 from urllib.parse import urlencode, urlsplit, urlunsplit
 from xml.etree import ElementTree
@@ -33,6 +34,15 @@ class ContextQuery:
 def _text(element: ElementTree.Element, name: str) -> str:
     child = element.find(name)
     return child.text.strip() if child is not None and child.text else ""
+
+
+def _summary(element: ElementTree.Element) -> str | None:
+    raw = _text(element, "description")
+    if not raw:
+        return None
+    text = re.sub(r"<[^>]+>", " ", unescape(raw))
+    text = re.sub(r"\s+", " ", text).strip()
+    return text[:500] or None
 
 
 def _published_at(value: str) -> datetime | None:
@@ -163,6 +173,7 @@ class RssContextCollector:
                     topic=feed.topic,
                     symbols=symbols,
                     relevant_sectors=self.sectors_by_topic.get(feed.topic, ()),
+                    summary=_summary(entry),
                 )
             )
             if len(items) >= self.max_items_per_source:

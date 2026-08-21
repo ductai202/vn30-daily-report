@@ -2,6 +2,7 @@ import json
 from typing import Any
 
 from vn30_report.models import (
+    BriefItem,
     CompanyNarrative,
     DailyContext,
     ReportNarrative,
@@ -56,6 +57,7 @@ def build_prompt(
             "topic": item.topic,
             "symbols": list(item.symbols),
             "relevant_sectors": list(item.relevant_sectors),
+            "summary": item.summary,
         }
         for index, item in enumerate(context.items, start=1)
     ]
@@ -70,6 +72,7 @@ không đưa ra giá mục tiêu, lệnh mua/bán hoặc khẳng định chắc 
 Nêu rõ dữ liệu thiếu và phân biệt dữ kiện với diễn giải. Viết tiếng Việt ngắn gọn.
 Mọi nhận xét vĩ mô, ngành và hoạt động doanh nghiệp chỉ được viện dẫn source ID có trong input.
 Không suy diễn quan hệ nhân quả nếu nguồn chỉ thể hiện tương quan hoặc bối cảnh.
+Tóm tắt từng tin trong daily_brief tối đa 25 từ, chỉ dựa trên title và summary của chính tin đó.
 
 Trả về đúng một JSON object theo cấu trúc:
 {{
@@ -77,6 +80,9 @@ Trả về đúng một JSON object theo cấu trúc:
   "macro_overview": "bối cảnh vĩ mô dựa trên nguồn hoặc null",
   "sector_implications": [
     {{"sector": "ngành có trong input", "impact": "diễn giải", "source_ids": ["ctx-1"]}}
+  ],
+  "daily_brief": [
+    {{"source_id": "ctx-1", "summary": "một câu tóm tắt đúng theo nội dung nguồn"}}
   ],
   "companies": [
     {{
@@ -196,6 +202,25 @@ class GeminiSummarizer:
                         source_ids=_source_ids(company.get("source_ids"), allowed_source_ids),
                     )
                 )
+            brief: list[BriefItem] = []
+            raw_brief = payload.get("daily_brief", [])
+            if isinstance(raw_brief, list):
+                for item in raw_brief:
+                    if (
+                        isinstance(item, dict)
+                        and isinstance(item.get("source_id"), str)
+                        and item["source_id"] in allowed_source_ids
+                        and isinstance(item.get("summary"), str)
+                        and item["summary"].strip()
+                    ):
+                        brief.append(BriefItem(item["source_id"], item["summary"].strip()))
+            # Even if the model omits the optional field, retain source-backed
+            # snippets so the email never degrades to a list of links only.
+            known_brief_ids = {item.source_id for item in brief}
+            for index, context_item in enumerate(context.items, start=1):
+                source_id = f"ctx-{index}"
+                if context_item.summary and source_id not in known_brief_ids:
+                    brief.append(BriefItem(source_id, context_item.summary))
             return ReportNarrative(
                 overview=payload["overview"],
                 companies=tuple(companies),
@@ -205,6 +230,7 @@ class GeminiSummarizer:
                     else None
                 ),
                 sector_implications=tuple(sector_implications),
+                daily_brief=tuple(brief),
             )
         except Exception as exc:
             return ReportNarrative(

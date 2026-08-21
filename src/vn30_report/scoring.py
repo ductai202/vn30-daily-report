@@ -59,8 +59,15 @@ def score_snapshot(snapshot: FundamentalSnapshot) -> ScoreResult:
             continue
         available.append(MetricScore(name, value, _metric_score(value, rule), rule.weight))
 
-    total_score = sum(metric.score * metric.weight for metric in available) / 100.0
-    coverage = sum(metric.weight for metric in available) / 100.0
+    available_weight = sum(metric.weight for metric in available)
+    # Score quality among metrics we actually have; coverage remains a separate
+    # gate so missing data cannot silently turn into a good candidate.
+    total_score = (
+        sum(metric.score * metric.weight for metric in available) / available_weight
+        if available_weight
+        else 0.0
+    )
+    coverage = available_weight / 100.0
     return ScoreResult(snapshot, round(total_score, 1), round(coverage, 2), tuple(available))
 
 

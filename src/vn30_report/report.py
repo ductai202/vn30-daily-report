@@ -67,6 +67,7 @@ def render_report(
     environment.filters["safe_url"] = _safe_url
     template = environment.get_template("report.html")
     narratives = {company.symbol: company for company in narrative.companies}
+    brief_by_source = {item.source_id: item.summary for item in narrative.daily_brief}
     context = context or DailyContext()
     sector_by_symbol = sector_by_symbol or {}
     context_sources = {f"ctx-{index}": item for index, item in enumerate(context.items, start=1)}
@@ -84,8 +85,13 @@ def render_report(
         generated_at=generated_at,
         diagnostics=diagnostics,
         context=context,
-        macro_items=tuple(item for item in context.items if item.kind == "macro"),
+        macro_items=tuple(
+            (f"ctx-{index}", item)
+            for index, item in enumerate(context.items, start=1)
+            if item.kind == "macro"
+        ),
         company_context=company_context,
         context_sources=context_sources,
+        brief_by_source=brief_by_source,
         sector_by_symbol=sector_by_symbol,
     )

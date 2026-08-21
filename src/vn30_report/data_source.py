@@ -46,7 +46,7 @@ class DataCollection:
 
 
 def _period_key(period: str) -> tuple[int, int]:
-    match = re.search(r"(\d{4})(?:-Q(\d))?", str(period))
+    match = re.search(r"(\d{4})(?:[- ]?Q(\d))?", str(period), re.IGNORECASE)
     if not match:
         return (0, 0)
     return (int(match.group(1)), int(match.group(2) or 4))
@@ -79,11 +79,17 @@ def _growth(frame: pd.DataFrame, *aliases: str) -> float | None:
     if not values:
         return None
     latest_period, latest_value = values[-1]
-    match = re.fullmatch(r"(\d{4})(-Q\d)?", latest_period)
+    match = re.fullmatch(r"(\d{4})(?:[- ]?Q(\d))?", latest_period, re.IGNORECASE)
     if not match:
         return None
-    prior_period = f"{int(match.group(1)) - 1}{match.group(2) or ''}"
-    prior_value = next((value for period, value in values if period == prior_period), None)
+    year, quarter = int(match.group(1)), match.group(2)
+    prior_periods = {
+        f"{year - 1}{separator}{'Q' + quarter if quarter else ''}".rstrip()
+        for separator in ("", "-", " ")
+    }
+    prior_value = next(
+        (value for period, value in values if str(period).strip() in prior_periods), None
+    )
     if prior_value in (None, 0):
         return None
     return latest_value / prior_value - 1.0
