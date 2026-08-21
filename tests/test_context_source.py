@@ -167,3 +167,53 @@ def test_composite_context_merges_sources_and_deduplicates() -> None:
 
     assert context.items == (item,)
     assert context.errors == ("external partial error",)
+
+
+def test_context_collector_filters_irrelevant_lottery_news() -> None:
+    def requester(_url, **_kwargs):
+        return Response(
+            RSS.format(
+                title="Người chơi trúng Vietlott hơn 1.000 lần",
+                link="https://example.com/lottery",
+                publisher="Báo tổng hợp",
+            )
+        )
+
+    collector = RssContextCollector(
+        feeds=(ContextFeed("Feed", "https://feed/rss", "macro", "economy"),),
+        requester=requester,
+        now=lambda: datetime(2026, 8, 18, 8, 0, tzinfo=UTC),
+    )
+
+    assert collector.collect(companies=()).items == ()
+
+
+def test_context_collector_prioritizes_official_sources() -> None:
+    def requester(url, **_kwargs):
+        if "official" in url:
+            publisher = "Ngân hàng Nhà nước Việt Nam"
+            link = "https://sbv.gov.vn/rates"
+        else:
+            publisher = "Nguồn tổng hợp"
+            link = "https://example.com/rates"
+        return Response(
+            RSS.format(
+                title=f"{publisher} cập nhật lãi suất",
+                link=link,
+                publisher=publisher,
+            )
+        )
+
+    collector = RssContextCollector(
+        feeds=(
+            ContextFeed("Tổng hợp", "https://media/rss", "macro", "monetary"),
+            ContextFeed("Chính thức", "https://official/rss", "macro", "monetary"),
+        ),
+        requester=requester,
+        now=lambda: datetime(2026, 8, 18, 8, 0, tzinfo=UTC),
+    )
+
+    context = collector.collect(companies=())
+
+    assert context.items[0].source_tier == "official"
+    assert context.items[0].source == "Ngân hàng Nhà nước Việt Nam"

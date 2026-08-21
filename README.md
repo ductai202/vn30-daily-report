@@ -1,21 +1,27 @@
 # Báo cáo VN30 hằng ngày
 
-Project lấy báo cáo tài chính của các mã VN30 qua `vnstock`, chấm điểm phân tích cơ bản, nhờ Gemini diễn giải dữ liệu đã tính và gửi báo cáo HTML bằng Gmail. GitHub Actions khởi chạy lúc 07:55 theo múi giờ Việt Nam để email đến gần 08:00.
+Project tạo morning briefing cho nhà đầu tư cá nhân: tổng hợp dashboard thị trường Việt Nam, bối cảnh vĩ mô, phân tích cơ bản và hoạt động của tối đa 5 mã VN30, sau đó gửi email HTML bằng Gmail. GitHub Actions khởi chạy lúc 07:30 từ thứ Hai đến thứ Sáu theo múi giờ Việt Nam.
+
+Tài liệu chi tiết:
+
+- [Hướng dẫn đọc bản tin](docs/USER_GUIDE.md)
+- [Kiến trúc và vận hành](docs/ARCHITECTURE.md)
 
 ## Nguyên tắc báo cáo
 
 - Thành phần VN30 được lấy động; danh sách trong `config/report.toml` chỉ là fallback.
-- Doanh nghiệp thường và ngân hàng dùng bộ tiêu chí khác nhau.
+- Ngân hàng, chứng khoán, bảo hiểm và doanh nghiệp phi tài chính dùng bộ tiêu chí khác nhau.
+- Dashboard hiển thị VN-Index/VN30, thanh khoản so với trung bình 20 phiên, độ rộng VN30 và ngành dẫn dắt/yếu khi nguồn có dữ liệu.
 - Giá đóng cửa gần nhất và tối đa hai tin doanh nghiệp được hiển thị làm ngữ cảnh, không cộng vào điểm cơ bản.
 - Năm và quý được đọc động từ dữ liệu; tăng trưởng chỉ so cùng kỳ năm trước (YoY), không so hai quý liền nhau. Nếu nguồn chưa có kỳ đối chiếu thì chỉ số để `N/A`.
 - Chỉ chọn tối đa 5 mã có điểm từ 55 và độ phủ dữ liệu từ 50%; email vẫn hiển thị rõ độ phủ và chỉ số thiếu để tránh hiểu nhầm dữ liệu thiếu là tín hiệu tích cực.
-- Nếu không mã nào đạt bộ lọc, hệ thống chọn luân phiên một mã còn dữ liệu thật làm tiêu điểm tham khảo và ghi rõ mã đó không đạt chuẩn.
+- Nếu chưa đủ 5 mã đạt bộ lọc, hệ thống bổ sung các mã có dữ liệu tốt nhất và ghi rõ chúng chỉ mang tính tham khảo.
 - Email hiển thị số mã thiếu dữ liệu, số mã dưới ngưỡng điểm và độ phủ trung bình để phân biệt lỗi nguồn với bộ lọc quá chặt.
 - KBS được probe một lần với timeout ngắn; timeout, 403 hoặc 429 sẽ mở circuit để tránh gọi lặp hàng chục phút.
 - Báo cáo tài chính được cache tối đa 14 ngày; giá và tin hằng ngày không bị giả làm dữ liệu mới khi dùng cache.
 - Khi KBS lỗi, email vẫn có thể gửi phần vĩ mô/tin ngoài số liệu và hiển thị tuổi cache rõ ràng.
 - Gemini chỉ diễn giải JSON đã chuẩn hóa, không được thêm số liệu, giá mục tiêu hoặc lệnh mua/bán.
-- Context hằng ngày dùng RSS trực tiếp và Google News RSS tùy chọn; mỗi tin giữ nguồn, URL, thời gian và được loại trùng.
+- Context ưu tiên nguồn chính thức, chấm độ liên quan, loại tin không liên quan và giới hạn tối đa 12 tin vĩ mô.
 - Nếu Gemini lỗi, báo cáo định lượng vẫn được tạo và ghi rõ phần AI không khả dụng.
 - Dữ liệu thiếu hoặc endpoint lỗi được hiện trong email, không bị che giấu.
 
@@ -68,7 +74,7 @@ Không ghi các giá trị thật vào `.env.example`, source code, commit hoặ
 4. Theo dõi job `report` và kiểm tra Inbox/Spam của email nhận.
 5. Trong workflow run, artifact `vn30-report-...` chứa HTML đã tạo để đối chiếu khi email lỗi.
 
-Workflow được đặt lịch 07:55 `Asia/Ho_Chi_Minh`. GitHub Actions có thể xếp hàng trễ lúc tải cao, nên 08:00 là thời gian mục tiêu chứ không phải SLA chính xác. Cache fundamentals được GitHub Actions khôi phục/lưu tự động giữa các lần chạy.
+Workflow được đặt lịch 07:30 từ thứ Hai đến thứ Sáu theo `Asia/Ho_Chi_Minh`. GitHub Actions có thể xếp hàng trễ lúc tải cao, nên đây không phải SLA chính xác. Cache fundamentals được GitHub Actions khôi phục/lưu tự động giữa các lần chạy.
 
 ## 4. Test cục bộ trên Windows
 

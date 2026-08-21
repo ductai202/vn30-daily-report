@@ -12,6 +12,8 @@ from vn30_report.models import (
     ContextItem,
     DailyContext,
     FundamentalSnapshot,
+    MarketIndexSnapshot,
+    MarketSnapshot,
     NewsItem,
 )
 from vn30_report.resilience import (
@@ -37,12 +39,29 @@ BANK_SYMBOLS = {
     "VIB",
     "VPB",
 }
+SECURITIES_SYMBOLS = {"SSI"}
+INSURANCE_SYMBOLS = {"BVH"}
+MISSING_METRIC_MESSAGES = {
+    "revenue_growth": "tăng trưởng doanh thu YoY (chưa có kỳ cùng quý năm trước)",
+    "profit_growth": "tăng trưởng lợi nhuận YoY (chưa có kỳ cùng quý năm trước)",
+    "operating_cash_flow_to_profit": "dòng tiền HĐKD / lợi nhuận (nguồn chưa đủ dữ liệu)",
+    "current_ratio": "thanh toán hiện hành (nguồn chưa đủ dữ liệu)",
+    "net_interest_margin": "NIM",
+    "non_performing_loan_ratio": "tỷ lệ nợ xấu",
+    "loan_loss_reserve_ratio": "tỷ lệ bao phủ nợ xấu",
+    "roe": "ROE",
+    "net_margin": "biên lợi nhuận ròng",
+    "debt_to_equity": "nợ / vốn chủ",
+    "pe": "P/E",
+    "pb": "P/B",
+}
 
 
 @dataclass(frozen=True)
 class DataCollection:
     snapshots: tuple[FundamentalSnapshot, ...]
     errors: tuple[str, ...]
+    market: MarketSnapshot | None = None
 
 
 def _period_key(period: str) -> tuple[int, int]:
@@ -124,6 +143,47 @@ def _market_context(price_history: pd.DataFrame | None) -> tuple[float | None, f
     latest = float(closes.iloc[-1])
     change = _ratio(latest, float(closes.iloc[-2])) - 1.0 if len(closes) >= 2 else None
     return latest, change
+
+
+def _index_snapshot(symbol: str, history: pd.DataFrame | None) -> MarketIndexSnapshot | None:
+    if history is None or history.empty or "close" not in history.columns:
+        return None
+    frame = history.copy()
+    if "time" in frame.columns:
+        frame = frame.sort_values("time")
+    closes = pd.to_numeric(frame["close"], errors="coerce")
+    valid_closes = closes.dropna()
+    if valid_closes.empty:
+        return None
+    close = float(valid_closes.iloc[-1])
+    previous = float(valid_closes.iloc[-2]) if len(valid_closes) >= 2 else None
+    change = close / previous - 1.0 if previous not in (None, 0) else None
+    turnover_column = next(
+        (
+            column
+            for column in ("value", "turnover", "trading_value", "total_value")
+            if column in frame.columns
+        ),
+        None,
+    )
+    turnover = None
+    average_turnover = None
+    if turnover_column:
+        values = pd.to_numeric(frame[turnover_column], errors="coerce").dropna()
+        if not values.empty:
+            turnover = float(values.iloc[-1])
+            average_turnover = float(values.tail(20).mean())
+    return MarketIndexSnapshot(symbol, close, change, turnover, average_turnover)
+
+
+def _company_type(symbol: str) -> CompanyType:
+    if symbol in BANK_SYMBOLS:
+        return "bank"
+    if symbol in SECURITIES_SYMBOLS:
+        return "securities"
+    if symbol in INSURANCE_SYMBOLS:
+        return "insurance"
+    return "non_financial"
 
 
 def _news_items(news: pd.DataFrame | None, limit: int = 2) -> tuple[NewsItem, ...]:
@@ -234,7 +294,10 @@ def build_snapshot(
     missing = tuple(
         name for name in required_metric_names(company_type) if metrics.get(name) is None
     )
-    warnings = (f"Thiếu chỉ số: {', '.join(missing)}",) if missing else ()
+    warnings = (
+        "Chất lượng dữ liệu: thiếu "
+        + "; ".join(MISSING_METRIC_MESSAGES.get(name, name) for name in missing),
+    ) if missing else ()
     latest_price, price_change_percent = _market_context(price_history)
     return FundamentalSnapshot(
         symbol=symbol.upper(),
@@ -355,7 +418,7 @@ class VnstockDataSource:
         snapshot = build_snapshot(
             symbol=symbol,
             company_name=company_name,
-            company_type="bank" if symbol in BANK_SYMBOLS else "non_financial",
+            company_type=_company_type(symbol),
             ratios=frames["ratios"],
             income=frames["income_statement"],
             balance=frames["balance_sheet"],
@@ -363,6 +426,42 @@ class VnstockDataSource:
             price_history=price_history,
         )
         return replace(snapshot, warnings=snapshot.warnings + tuple(report_errors))
+
+    def _collect_market_snapshot(
+        self,
+        snapshots: tuple[FundamentalSnapshot, ...],
+    ) -> MarketSnapshot | None:
+        if self.market is None or not hasattr(self.market, "index"):
+            return None
+        indices: list[MarketIndexSnapshot] = []
+        warnings: list[str] = []
+        as_of = self.now().date().isoformat()
+        for symbol in ("VNINDEX", "VN30"):
+            try:
+                history = self.market.index(symbol).ohlcv(count=21)
+                index = _index_snapshot(symbol, history)
+                if index is not None:
+                    indices.append(index)
+                if history is not None and not history.empty and "time" in history.columns:
+                    as_of = str(history.sort_values("time")["time"].iloc[-1])
+            except Exception as exc:
+                warnings.append(f"{symbol}: {type(exc).__name__}: {exc}")
+
+        changes = [
+            snapshot.price_change_percent
+            for snapshot in snapshots
+            if snapshot.price_change_percent is not None
+        ]
+        if not indices and not changes:
+            return None
+        return MarketSnapshot(
+            as_of=as_of,
+            indices=tuple(indices),
+            advancers=sum(change > 0 for change in changes),
+            decliners=sum(change < 0 for change in changes),
+            unchanged=sum(change == 0 for change in changes),
+            warnings=tuple(warnings),
+        )
 
     def collect_context(
         self,
@@ -452,6 +551,10 @@ class VnstockDataSource:
                     kind="company",
                     topic=topic,
                     symbols=(symbol,),
+                    source_tier="company",
+                    relevance_score=4.0,
+                    importance="high" if topic == "events" else "medium",
+                    confidence="high",
                 )
             )
         return items
@@ -497,4 +600,6 @@ class VnstockDataSource:
                 break
             except Exception as exc:
                 errors.append(f"{symbol}: {type(exc).__name__}: {exc}")
-        return DataCollection(tuple(snapshots), tuple(errors))
+        snapshot_tuple = tuple(snapshots)
+        market_snapshot = self._collect_market_snapshot(snapshot_tuple)
+        return DataCollection(snapshot_tuple, tuple(errors), market_snapshot)

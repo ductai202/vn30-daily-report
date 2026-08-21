@@ -1,10 +1,12 @@
 import json
+from dataclasses import asdict
 from typing import Any
 
 from vn30_report.models import (
     BriefItem,
     CompanyNarrative,
     DailyContext,
+    GlossaryItem,
     ReportNarrative,
     ScoreResult,
     SectorNarrative,
@@ -58,11 +60,28 @@ def build_prompt(
             "symbols": list(item.symbols),
             "relevant_sectors": list(item.relevant_sectors),
             "summary": item.summary,
+            "source_tier": item.source_tier,
+            "relevance_score": item.relevance_score,
+            "importance": item.importance,
+            "confidence": item.confidence,
         }
         for index, item in enumerate(context.items, start=1)
     ]
     data = json.dumps(
-        {"context": context_payload, "companies": payload},
+        {
+            "market": asdict(context.market) if context.market else None,
+            "macro_indicators": [
+                {
+                    **asdict(indicator),
+                    "published_at": (
+                        indicator.published_at.isoformat() if indicator.published_at else None
+                    ),
+                }
+                for indicator in context.macro_indicators
+            ],
+            "context": context_payload,
+            "companies": payload,
+        },
         ensure_ascii=False,
         indent=2,
     )
@@ -77,10 +96,17 @@ thị trường) và nêu tác động có thể theo ngành cùng mức độ c
 Tóm tắt từng tin trong daily_brief tối đa 25 từ, chỉ dựa trên title và summary của chính tin đó.
 Không lặp danh sách chỉ số thiếu vào risks; hãy viết risks là rủi ro định lượng hoặc dữ liệu cần
 theo dõi, còn việc thiếu dữ liệu sẽ do hệ thống hiển thị riêng.
+Viết cho người mới tìm hiểu tài chính: câu ngắn, giải thích thuật ngữ ở lần xuất hiện đầu tiên,
+không dùng số thập phân thô khi có thể diễn đạt thành phần trăm. Phân biệt dữ kiện và diễn giải.
+Với từng công ty, mô tả doanh nghiệp làm gì, thay đổi tài chính, hoạt động gần đây và điều cần
+theo dõi. Nếu không có nguồn hoạt động mới, ghi rõ "Chưa có cập nhật hoạt động đáng chú ý".
 
 Trả về đúng một JSON object theo cấu trúc:
 {{
   "overview": "nhận xét chung",
+  "quick_takeaways": ["đúng 5 ý quan trọng nhất, ngôn ngữ dễ hiểu"],
+  "market_view": "thận trọng, trung tính hoặc tích cực và lý do",
+  "watch_items": ["3 biến số cần theo dõi trong phiên"],
   "macro_overview": "bối cảnh vĩ mô dựa trên nguồn hoặc null",
   "sector_implications": [
     {{"sector": "ngành có trong input", "impact": "diễn giải", "source_ids": ["ctx-1"]}}
@@ -95,9 +121,16 @@ Trả về đúng một JSON object theo cấu trúc:
       "positives": ["điểm tích cực"],
       "risks": ["rủi ro hoặc dữ liệu cần theo dõi"],
       "outside_context": "hoạt động ngoài số liệu hoặc null",
-      "source_ids": ["ctx-1"]
+      "source_ids": ["ctx-1"],
+      "business_summary": "doanh nghiệp làm gì",
+      "financial_change": "kết quả tài chính thay đổi ra sao",
+      "recent_operations": ["hoạt động/công bố mới"],
+      "plain_language_explanation": "giải thích các chỉ số chính cho người mới",
+      "watch_items": ["điều cần theo dõi"],
+      "data_quality": "mức độ đầy đủ và giới hạn dữ liệu"
     }}
-  ]
+  ],
+  "glossary": [{{"term": "ROE", "explanation": "giải thích tối đa 20 từ"}}]
 }}
 
 Dữ liệu đầu vào:
@@ -109,6 +142,12 @@ def _string_list(value: Any) -> tuple[str, ...]:
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
         raise ValueError("Gemini response must contain string arrays")
     return tuple(value)
+
+
+def _optional_string_list(value: Any) -> tuple[str, ...]:
+    if value is None:
+        return ()
+    return _string_list(value)
 
 
 def _source_ids(value: Any, allowed: set[str]) -> tuple[str, ...]:
@@ -204,6 +243,30 @@ class GeminiSummarizer:
                             else None
                         ),
                         source_ids=_source_ids(company.get("source_ids"), allowed_source_ids),
+                        business_summary=(
+                            company.get("business_summary")
+                            if isinstance(company.get("business_summary"), str)
+                            else None
+                        ),
+                        financial_change=(
+                            company.get("financial_change")
+                            if isinstance(company.get("financial_change"), str)
+                            else None
+                        ),
+                        recent_operations=_optional_string_list(
+                            company.get("recent_operations")
+                        ),
+                        plain_language_explanation=(
+                            company.get("plain_language_explanation")
+                            if isinstance(company.get("plain_language_explanation"), str)
+                            else None
+                        ),
+                        watch_items=_optional_string_list(company.get("watch_items")),
+                        data_quality=(
+                            company.get("data_quality")
+                            if isinstance(company.get("data_quality"), str)
+                            else None
+                        ),
                     )
                 )
             brief: list[BriefItem] = []
@@ -225,6 +288,16 @@ class GeminiSummarizer:
                 source_id = f"ctx-{index}"
                 if context_item.summary and source_id not in known_brief_ids:
                     brief.append(BriefItem(source_id, context_item.summary))
+            glossary: list[GlossaryItem] = []
+            raw_glossary = payload.get("glossary", [])
+            if isinstance(raw_glossary, list):
+                for item in raw_glossary:
+                    if (
+                        isinstance(item, dict)
+                        and isinstance(item.get("term"), str)
+                        and isinstance(item.get("explanation"), str)
+                    ):
+                        glossary.append(GlossaryItem(item["term"], item["explanation"]))
             return ReportNarrative(
                 overview=payload["overview"],
                 companies=tuple(companies),
@@ -235,6 +308,14 @@ class GeminiSummarizer:
                 ),
                 sector_implications=tuple(sector_implications),
                 daily_brief=tuple(brief),
+                quick_takeaways=_optional_string_list(payload.get("quick_takeaways"))[:5],
+                market_view=(
+                    payload.get("market_view")
+                    if isinstance(payload.get("market_view"), str)
+                    else None
+                ),
+                watch_items=_optional_string_list(payload.get("watch_items"))[:3],
+                glossary=tuple(glossary[:8]),
             )
         except Exception as exc:
             return ReportNarrative(

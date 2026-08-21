@@ -18,6 +18,18 @@
       <div style="padding:12px 14px;margin-bottom:20px;border-left:4px solid #b7791f;background:#fff8e6;font:14px/1.5 Arial,sans-serif;">{{ narrative.warning }}</div>
       {% endif %}
 
+      {% if narrative.quick_takeaways %}
+      <section style="margin-bottom:24px;padding:18px;background:#f0f7f3;border:1px solid #cfe3d7;border-radius:6px;">
+        <h2 style="margin:0 0 10px;font:700 19px/1.3 Arial,Helvetica,sans-serif;">Đọc nhanh trong 2 phút</h2>
+        <ol style="margin:0;padding-left:20px;font:14px/1.65 Arial,sans-serif;">
+          {% for item in narrative.quick_takeaways %}<li style="margin-bottom:4px;">{{ item }}</li>{% endfor %}
+        </ol>
+        {% if narrative.market_view %}
+        <p style="margin:12px 0 0;font:14px/1.6 Arial,sans-serif;"><strong>Trạng thái thị trường:</strong> {{ narrative.market_view }}</p>
+        {% endif %}
+      </section>
+      {% endif %}
+
       <section style="margin-bottom:28px;">
         <h2 style="margin:0 0 10px;font:700 20px/1.3 Arial,Helvetica,sans-serif;letter-spacing:0;">Tổng quan</h2>
         <p style="margin:0;font:15px/1.65 Arial,Helvetica,sans-serif;">{{ narrative.overview }}</p>
@@ -31,6 +43,34 @@
         </p>
         {% endif %}
       </section>
+
+      {% if context.market %}
+      <section style="margin-bottom:28px;padding-top:18px;border-top:1px solid #d9e1dc;">
+        <h2 style="margin:0 0 10px;font:700 20px/1.3 Arial,Helvetica,sans-serif;">Dashboard thị trường</h2>
+        <div style="margin-bottom:10px;font:12px/1.5 Arial,sans-serif;color:#66736b;">Phiên tham chiếu: {{ context.market.as_of }} · Nguồn: {{ context.market.source }}</div>
+        {% if context.market.indices %}
+        <table role="presentation" style="width:100%;border-collapse:collapse;font:13px Arial,sans-serif;">
+          <tr style="background:#eef2ef;color:#38463e;"><th style="padding:8px;text-align:left;">Chỉ số</th><th style="padding:8px;text-align:right;">Đóng cửa</th><th style="padding:8px;text-align:right;">Thay đổi</th><th style="padding:8px;text-align:right;">Thanh khoản / TB20</th></tr>
+          {% for index in context.market.indices %}
+          <tr>
+            <td style="padding:8px;border-bottom:1px solid #edf0ee;font-weight:700;">{{ index.symbol }}</td>
+            <td style="padding:8px;border-bottom:1px solid #edf0ee;text-align:right;">{{ '%.2f'|format(index.close) }}</td>
+            <td style="padding:8px;border-bottom:1px solid #edf0ee;text-align:right;">{% if index.change_percent is not none %}{{ '%+.2f%%'|format(index.change_percent * 100) }}{% else %}N/A{% endif %}</td>
+            <td style="padding:8px;border-bottom:1px solid #edf0ee;text-align:right;">{% if index.turnover is not none and index.average_turnover_20d %}{{ '%.0f%%'|format(index.turnover / index.average_turnover_20d * 100) }}{% else %}N/A{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </table>
+        {% endif %}
+        <p style="margin:12px 0 0;font:13px/1.6 Arial,sans-serif;">
+          <strong>Độ rộng VN30:</strong>
+          {% if context.market.advancers is not none %}{{ context.market.advancers }} tăng · {{ context.market.decliners }} giảm · {{ context.market.unchanged }} đứng giá{% else %}N/A{% endif %}
+          · <strong>Khối ngoại:</strong> {% if context.market.foreign_net_value is not none %}{{ context.market.foreign_net_value }}{% else %}N/A{% endif %}
+        </p>
+        {% if context.market.leading_sectors %}
+        <p style="margin:6px 0 0;font:13px/1.6 Arial,sans-serif;"><strong>Ngành dẫn dắt:</strong> {{ context.market.leading_sectors|map('sector_label')|join(', ') }} · <strong>Ngành yếu:</strong> {{ context.market.lagging_sectors|map('sector_label')|join(', ') }}</p>
+        {% endif %}
+      </section>
+      {% endif %}
 
       {% if narrative.macro_overview or macro_items %}
       <section style="margin-bottom:28px;padding-top:18px;border-top:1px solid #d9e1dc;">
@@ -56,13 +96,20 @@
         <h2 style="margin:0 0 10px;font:700 20px/1.3 Arial,Helvetica,sans-serif;letter-spacing:0;">Tác động theo ngành</h2>
         {% for implication in narrative.sector_implications %}
         <p style="margin:8px 0;font:14px/1.6 Arial,sans-serif;">
-          <strong>{{ implication.sector }}</strong>: {{ implication.impact }}
+          <strong>{{ implication.sector|sector_label }}</strong>: {{ implication.impact }}
           {% for source_id in implication.source_ids %}
             {% set source = context_sources.get(source_id) %}
-            {% if source %}<a href="{{ source.url|safe_url }}" style="color:#14532d;">[{{ source_id }}]</a>{% endif %}
+            {% if source %}<a href="{{ source.url|safe_url }}" style="color:#14532d;">{{ source.title }}</a>{% endif %}
           {% endfor %}
         </p>
         {% endfor %}
+      </section>
+      {% endif %}
+
+      {% if narrative.watch_items %}
+      <section style="margin-bottom:28px;padding:16px 18px;background:#fff8e6;border-left:4px solid #b7791f;">
+        <h2 style="margin:0 0 8px;font:700 18px/1.3 Arial,sans-serif;">Điều cần theo dõi trong phiên</h2>
+        <ul style="margin:0;padding-left:20px;font:14px/1.6 Arial,sans-serif;">{% for item in narrative.watch_items %}<li>{{ item }}</li>{% endfor %}</ul>
       </section>
       {% endif %}
 
@@ -116,17 +163,23 @@
 
           {% set company = narratives.get(result.snapshot.symbol) %}
           {% if company %}
+          {% if company.business_summary %}<p style="font:14px/1.6 Arial,sans-serif;"><strong>Doanh nghiệp làm gì:</strong> {{ company.business_summary }}</p>{% endif %}
           <p style="font-size:15px;line-height:1.6;"><strong>Luận điểm:</strong> {{ company.thesis }}</p>
+          {% if company.financial_change %}<p style="font:14px/1.55 Arial,sans-serif;"><strong>Thay đổi tài chính:</strong> {{ company.financial_change }}</p>{% endif %}
+          {% if company.plain_language_explanation %}<p style="font:14px/1.55 Arial,sans-serif;background:#f7f8f7;padding:10px 12px;"><strong>Hiểu đơn giản:</strong> {{ company.plain_language_explanation }}</p>{% endif %}
           <p style="font:14px/1.55 Arial,sans-serif;"><strong>Điểm tích cực:</strong> {{ company.positives|join('; ') }}</p>
           <p style="font:14px/1.55 Arial,sans-serif;"><strong>Rủi ro:</strong> {{ company.risks|join('; ') }}</p>
+          {% if company.recent_operations %}<p style="font:14px/1.55 Arial,sans-serif;"><strong>Hoạt động gần đây:</strong> {{ company.recent_operations|join('; ') }}</p>{% endif %}
+          {% if company.watch_items %}<p style="font:14px/1.55 Arial,sans-serif;"><strong>Cần theo dõi:</strong> {{ company.watch_items|join('; ') }}</p>{% endif %}
           {% if company.outside_context %}
           <p style="font:14px/1.55 Arial,sans-serif;"><strong>Ngoài các con số:</strong> {{ company.outside_context }}
             {% for source_id in company.source_ids %}
               {% set source = context_sources.get(source_id) %}
-              {% if source %}<a href="{{ source.url|safe_url }}" style="color:#14532d;">[{{ source_id }}]</a>{% endif %}
+              {% if source %}<a href="{{ source.url|safe_url }}" style="color:#14532d;">{{ source.title }}</a>{% endif %}
             {% endfor %}
           </p>
           {% endif %}
+          {% if company.data_quality %}<p style="font:12px/1.5 Arial,sans-serif;color:#8a4b12;background:#fff8e6;padding:8px 10px;"><strong>Chất lượng dữ liệu:</strong> {{ company.data_quality }}</p>{% endif %}
           {% endif %}
 
           {% if result.snapshot.news %}
@@ -149,6 +202,13 @@
         {% endfor %}
       {% else %}
       <p style="padding:16px;background:#f7f8f7;font:14px/1.5 Arial,sans-serif;">Hôm nay không có mã nào có đủ dữ liệu thực để phân tích.</p>
+      {% endif %}
+
+      {% if narrative.glossary %}
+      <section style="margin-top:24px;padding-top:16px;border-top:1px solid #d9e1dc;">
+        <h2 style="margin:0 0 10px;font:700 18px/1.3 Arial,sans-serif;">Từ điển nhanh</h2>
+        {% for item in narrative.glossary %}<p style="margin:5px 0;font:13px/1.55 Arial,sans-serif;"><strong>{{ item.term }}:</strong> {{ item.explanation }}</p>{% endfor %}
+      </section>
       {% endif %}
 
       {% if collection_errors %}

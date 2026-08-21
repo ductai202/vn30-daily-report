@@ -23,6 +23,7 @@ enabled = true
 timeout_seconds = 8
 lookback_hours = 48
 max_items_per_source = 10
+max_total_items = 12
 company_search_enabled = true
 
 [[context.feeds]]
@@ -32,12 +33,16 @@ kind = "macro"
 topic = "economy"
 
 [[context.macro_queries]]
-query = "kinh tế Việt Nam lãi suất tín dụng tỷ giá ngân hàng"
+query = "site:sbv.gov.vn lãi suất tín dụng tỷ giá ngân hàng"
 topic = "monetary"
 
 [[context.macro_queries]]
-query = "Việt Nam CPI GDP FDI xuất nhập khẩu đầu tư công"
+query = "site:nso.gov.vn CPI GDP FDI xuất nhập khẩu đầu tư công"
 topic = "growth"
+
+[[context.macro_queries]]
+query = "(site:ssc.gov.vn OR site:hsx.vn) thị trường chứng khoán Việt Nam"
+topic = "market"
 
 [[context.macro_queries]]
 query = "giá dầu vàng thép hàng hóa Việt Nam"
@@ -80,3 +85,4 @@ monetary = ["banking", "real_estate", "securities", "insurance"]
 growth = ["technology", "materials", "retail", "consumer", "transport", "real_estate"]
 commodities = ["energy", "materials", "utilities", "consumer", "transport"]
 economy = ["banking", "real_estate", "securities", "consumer", "retail", "technology"]
+market = ["banking", "securities", "real_estate", "technology", "consumer", "materials"]

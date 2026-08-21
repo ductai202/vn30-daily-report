@@ -31,6 +31,7 @@ class ReportSettings:
     context_timeout_seconds: float
     context_lookback_hours: int
     context_max_items_per_source: int
+    context_max_total_items: int
     company_search_enabled: bool
     context_feeds: tuple[ContextFeedSettings, ...]
     macro_queries: tuple[MacroQuerySettings, ...]
@@ -59,6 +60,7 @@ def load_settings(path: Path) -> ReportSettings:
         context_timeout_seconds=float(context.get("timeout_seconds", 8)),
         context_lookback_hours=int(context.get("lookback_hours", 48)),
         context_max_items_per_source=int(context.get("max_items_per_source", 10)),
+        context_max_total_items=int(context.get("max_total_items", 12)),
         company_search_enabled=bool(context.get("company_search_enabled", False)),
         context_feeds=tuple(
             ContextFeedSettings(
@@ -98,4 +100,6 @@ def load_settings(path: Path) -> ReportSettings:
         raise ValueError("context_lookback_hours must be positive")
     if settings.context_max_items_per_source < 1:
         raise ValueError("context_max_items_per_source must be positive")
+    if settings.context_max_total_items < 1:
+        raise ValueError("context_max_total_items must be positive")
     return settings

@@ -73,6 +73,7 @@ def run(
             timeout_seconds=settings.context_timeout_seconds,
             lookback_hours=settings.context_lookback_hours,
             max_items_per_source=settings.context_max_items_per_source,
+            max_total_items=settings.context_max_total_items,
             company_search_enabled=settings.company_search_enabled,
         )
         context_sources = [external_context_source]

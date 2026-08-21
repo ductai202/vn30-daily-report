@@ -2,7 +2,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal
 
-CompanyType = Literal["bank", "non_financial"]
+CompanyType = Literal["bank", "securities", "insurance", "non_financial"]
+SourceTier = Literal["official", "company", "established_media", "aggregator"]
 
 
 @dataclass(frozen=True)
@@ -24,12 +25,53 @@ class ContextItem:
     symbols: tuple[str, ...] = ()
     relevant_sectors: tuple[str, ...] = ()
     summary: str | None = None
+    source_tier: SourceTier = "aggregator"
+    relevance_score: float = 0.0
+    importance: Literal["high", "medium", "low"] = "medium"
+    confidence: Literal["high", "medium", "low"] = "medium"
+
+
+@dataclass(frozen=True)
+class MarketIndexSnapshot:
+    symbol: str
+    close: float
+    change_percent: float | None = None
+    turnover: float | None = None
+    average_turnover_20d: float | None = None
+
+
+@dataclass(frozen=True)
+class MarketSnapshot:
+    as_of: str
+    indices: tuple[MarketIndexSnapshot, ...] = ()
+    advancers: int | None = None
+    decliners: int | None = None
+    unchanged: int | None = None
+    foreign_net_value: float | None = None
+    leading_sectors: tuple[str, ...] = ()
+    lagging_sectors: tuple[str, ...] = ()
+    source: str = "vnstock"
+    warnings: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class MacroIndicator:
+    name: str
+    value: float
+    unit: str
+    period: str
+    source: str
+    url: str
+    previous_value: float | None = None
+    published_at: datetime | None = None
 
 
 @dataclass(frozen=True)
 class DailyContext:
     items: tuple[ContextItem, ...] = ()
     errors: tuple[str, ...] = ()
+    market: MarketSnapshot | None = None
+    macro_indicators: tuple[MacroIndicator, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -70,6 +112,12 @@ class CompanyNarrative:
     risks: tuple[str, ...]
     outside_context: str | None = None
     source_ids: tuple[str, ...] = ()
+    business_summary: str | None = None
+    financial_change: str | None = None
+    recent_operations: tuple[str, ...] = ()
+    plain_language_explanation: str | None = None
+    watch_items: tuple[str, ...] = ()
+    data_quality: str | None = None
 
 
 @dataclass(frozen=True)
@@ -86,6 +134,12 @@ class BriefItem:
 
 
 @dataclass(frozen=True)
+class GlossaryItem:
+    term: str
+    explanation: str
+
+
+@dataclass(frozen=True)
 class ReportNarrative:
     overview: str
     companies: tuple[CompanyNarrative, ...]
@@ -93,6 +147,10 @@ class ReportNarrative:
     macro_overview: str | None = None
     sector_implications: tuple[SectorNarrative, ...] = ()
     daily_brief: tuple[BriefItem, ...] = ()
+    quick_takeaways: tuple[str, ...] = ()
+    market_view: str | None = None
+    watch_items: tuple[str, ...] = ()
+    glossary: tuple[GlossaryItem, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -55,8 +55,9 @@ def test_production_settings_configure_hybrid_context_sources() -> None:
     assert settings.context_feeds[0].name == "VnExpress Kinh doanh"
     assert {query.topic for query in settings.macro_queries} == {
         "monetary",
-        "growth",
-        "commodities",
+            "growth",
+            "market",
+            "commodities",
     }
     assert settings.sector_by_symbol["ACB"] == "banking"
     assert "banking" in settings.sectors_by_topic["monetary"]
