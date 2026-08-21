@@ -72,7 +72,11 @@ không đưa ra giá mục tiêu, lệnh mua/bán hoặc khẳng định chắc 
 Nêu rõ dữ liệu thiếu và phân biệt dữ kiện với diễn giải. Viết tiếng Việt ngắn gọn.
 Mọi nhận xét vĩ mô, ngành và hoạt động doanh nghiệp chỉ được viện dẫn source ID có trong input.
 Không suy diễn quan hệ nhân quả nếu nguồn chỉ thể hiện tương quan hoặc bối cảnh.
+Viết macro_overview thành 3-5 câu, nhóm theo chủ đề (tiền tệ, tăng trưởng, hàng hóa,
+thị trường) và nêu tác động có thể theo ngành cùng mức độ chắc chắn; không chỉ lặp lại tiêu đề.
 Tóm tắt từng tin trong daily_brief tối đa 25 từ, chỉ dựa trên title và summary của chính tin đó.
+Không lặp danh sách chỉ số thiếu vào risks; hãy viết risks là rủi ro định lượng hoặc dữ liệu cần
+theo dõi, còn việc thiếu dữ liệu sẽ do hệ thống hiển thị riêng.
 
 Trả về đúng một JSON object theo cấu trúc:
 {{
