@@ -1,6 +1,8 @@
 [report]
-minimum_score = 60
-minimum_coverage = 0.7
+# Ngưỡng thực dụng với dữ liệu quý thường bị thiếu một số chỉ số phụ.
+# Báo cáo vẫn hiển thị rõ độ phủ và danh sách chỉ số thiếu.
+minimum_score = 55
+minimum_coverage = 0.5
 limit = 5
 gemini_model = "gemini-3.5-flash-lite"
 

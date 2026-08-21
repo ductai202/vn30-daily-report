@@ -8,7 +8,7 @@ Project lấy báo cáo tài chính của các mã VN30 qua `vnstock`, chấm đ
 - Doanh nghiệp thường và ngân hàng dùng bộ tiêu chí khác nhau.
 - Giá đóng cửa gần nhất và tối đa hai tin doanh nghiệp được hiển thị làm ngữ cảnh, không cộng vào điểm cơ bản.
 - Năm và quý được đọc động từ dữ liệu; tăng trưởng chỉ so cùng kỳ năm trước (YoY), không so hai quý liền nhau. Nếu nguồn chưa có kỳ đối chiếu thì chỉ số để `N/A`.
-- Chỉ chọn tối đa 5 mã có điểm từ 60 và độ phủ dữ liệu từ 70%.
+- Chỉ chọn tối đa 5 mã có điểm từ 55 và độ phủ dữ liệu từ 50%; email vẫn hiển thị rõ độ phủ và chỉ số thiếu để tránh hiểu nhầm dữ liệu thiếu là tín hiệu tích cực.
 - Nếu không mã nào đạt bộ lọc, hệ thống chọn luân phiên một mã còn dữ liệu thật làm tiêu điểm tham khảo và ghi rõ mã đó không đạt chuẩn.
 - Email hiển thị số mã thiếu dữ liệu, số mã dưới ngưỡng điểm và độ phủ trung bình để phân biệt lỗi nguồn với bộ lọc quá chặt.
 - KBS được probe một lần với timeout ngắn; timeout, 403 hoặc 429 sẽ mở circuit để tránh gọi lặp hàng chục phút.
