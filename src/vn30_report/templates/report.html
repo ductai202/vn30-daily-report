@@ -39,9 +39,10 @@
         <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">{{ narrative.macro_overview }}</p>
         {% endif %}
         <ul style="margin:0;padding-left:20px;font:13px/1.6 Arial,sans-serif;color:#38463e;">
-          {% for item in macro_items %}
+          {% for source_id, item in macro_items %}
           <li>
             <a href="{{ item.url|safe_url }}" style="color:#14532d;">{{ item.title }}</a>
+            {% if brief_by_source.get(source_id) %} — {{ brief_by_source.get(source_id) }}{% elif item.summary %} — {{ item.summary }}{% endif %}
             · {{ item.source }} · {{ item.published_at.strftime('%d/%m %H:%M') }}
           </li>
           {% endfor %}
@@ -139,7 +140,9 @@
           {% endif %}
 
           {% for warning in result.snapshot.warnings %}
+          {% if warning not in (company.risks|join('; ') if company else '') %}
           <p style="font:12px/1.5 Arial,sans-serif;color:#8a4b12;">{{ warning }}</p>
+          {% endif %}
           {% endfor %}
         </section>
         {% endfor %}

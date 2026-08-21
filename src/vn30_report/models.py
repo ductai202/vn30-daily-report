@@ -23,6 +23,7 @@ class ContextItem:
     topic: str
     symbols: tuple[str, ...] = ()
     relevant_sectors: tuple[str, ...] = ()
+    summary: str | None = None
 
 
 @dataclass(frozen=True)
@@ -79,12 +80,19 @@ class SectorNarrative:
 
 
 @dataclass(frozen=True)
+class BriefItem:
+    source_id: str
+    summary: str
+
+
+@dataclass(frozen=True)
 class ReportNarrative:
     overview: str
     companies: tuple[CompanyNarrative, ...]
     warning: str | None = None
     macro_overview: str | None = None
     sector_implications: tuple[SectorNarrative, ...] = ()
+    daily_brief: tuple[BriefItem, ...] = ()
 
 
 @dataclass(frozen=True)
