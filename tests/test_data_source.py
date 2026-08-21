@@ -95,6 +95,21 @@ def test_growth_is_unavailable_without_same_quarter_last_year() -> None:
     assert snapshot.metrics["profit_growth"] is None
 
 
+def test_non_positive_valuation_multiples_are_treated_as_missing() -> None:
+    snapshot = build_snapshot(
+        symbol="TCX",
+        company_name="TCX",
+        company_type="non_financial",
+        ratios=frame({"pe_ratio": (0.0, 0.0), "pb_ratio": (-1.0, 0.0)}),
+        income=frame({}),
+        balance=frame({}),
+        cash_flow=frame({}),
+    )
+
+    assert snapshot.metrics["pe"] is None
+    assert snapshot.metrics["pb"] is None
+
+
 def test_build_snapshot_includes_latest_price_change_and_recent_news() -> None:
     history = pd.DataFrame(
         [

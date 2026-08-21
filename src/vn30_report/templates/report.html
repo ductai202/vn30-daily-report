@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Báo cáo VN30</title>
 </head>
-<body style="margin:0;background:#f3f5f4;color:#17201b;font-family:Georgia,'Times New Roman',serif;">
+<body style="margin:0;background:#f3f5f4;color:#17201b;font-family:Arial,Helvetica,sans-serif;">
   <div style="max-width:760px;margin:0 auto;background:#ffffff;">
     <header style="padding:28px 32px;background:#123c2b;color:#ffffff;border-bottom:5px solid #e9b949;">
       <div style="font:700 13px Arial,sans-serif;letter-spacing:0;text-transform:uppercase;color:#f4d77d;">Theo dõi phân tích cơ bản</div>
-      <h1 style="margin:8px 0 4px;font-size:30px;line-height:1.2;letter-spacing:0;">Báo cáo VN30 hằng ngày</h1>
+      <h1 style="margin:8px 0 4px;font:700 29px/1.2 Arial,Helvetica,sans-serif;letter-spacing:-.3px;">Báo cáo VN30 hằng ngày</h1>
       <div style="font:14px Arial,sans-serif;color:#dce9e2;">{{ generated_at.strftime('%d/%m/%Y %H:%M') }} · Asia/Ho_Chi_Minh</div>
     </header>
 
@@ -19,8 +19,8 @@
       {% endif %}
 
       <section style="margin-bottom:28px;">
-        <h2 style="margin:0 0 10px;font-size:20px;letter-spacing:0;">Tổng quan</h2>
-        <p style="margin:0;font-size:16px;line-height:1.65;">{{ narrative.overview }}</p>
+        <h2 style="margin:0 0 10px;font:700 20px/1.3 Arial,Helvetica,sans-serif;letter-spacing:0;">Tổng quan</h2>
+        <p style="margin:0;font:15px/1.65 Arial,Helvetica,sans-serif;">{{ narrative.overview }}</p>
         {% if diagnostics %}
         <p style="margin:12px 0 0;font:13px/1.55 Arial,sans-serif;color:#526058;">
           Đã đánh giá {{ diagnostics.evaluated_count }} mã ·
@@ -34,7 +34,7 @@
 
       {% if narrative.macro_overview or macro_items %}
       <section style="margin-bottom:28px;padding-top:18px;border-top:1px solid #d9e1dc;">
-        <h2 style="margin:0 0 10px;font-size:20px;letter-spacing:0;">Bối cảnh vĩ mô hôm nay</h2>
+        <h2 style="margin:0 0 10px;font:700 20px/1.3 Arial,Helvetica,sans-serif;letter-spacing:0;">Bối cảnh vĩ mô hôm nay</h2>
         {% if narrative.macro_overview %}
         <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">{{ narrative.macro_overview }}</p>
         {% endif %}
@@ -52,7 +52,7 @@
 
       {% if narrative.sector_implications %}
       <section style="margin-bottom:28px;padding-top:18px;border-top:1px solid #d9e1dc;">
-        <h2 style="margin:0 0 10px;font-size:20px;letter-spacing:0;">Tác động theo ngành</h2>
+        <h2 style="margin:0 0 10px;font:700 20px/1.3 Arial,Helvetica,sans-serif;letter-spacing:0;">Tác động theo ngành</h2>
         {% for implication in narrative.sector_implications %}
         <p style="margin:8px 0;font:14px/1.6 Arial,sans-serif;">
           <strong>{{ implication.sector }}</strong>: {{ implication.impact }}
@@ -67,7 +67,7 @@
 
       {% if company_context.values()|select|list %}
       <section style="margin-bottom:28px;padding-top:18px;border-top:1px solid #d9e1dc;">
-        <h2 style="margin:0 0 10px;font-size:20px;letter-spacing:0;">Hoạt động doanh nghiệp đáng chú ý</h2>
+        <h2 style="margin:0 0 10px;font:700 20px/1.3 Arial,Helvetica,sans-serif;letter-spacing:0;">Hoạt động doanh nghiệp đáng chú ý</h2>
         {% for symbol, items in company_context.items() if items %}
         <h3 style="margin:12px 0 5px;font:700 14px Arial,sans-serif;">{{ symbol }}</h3>
         <ul style="margin:0;padding-left:20px;font:13px/1.6 Arial,sans-serif;color:#38463e;">

@@ -101,6 +101,11 @@ def _ratio(numerator: float | None, denominator: float | None) -> float | None:
     return numerator / denominator
 
 
+def _positive_value(value: float | None) -> float | None:
+    """Treat zero/negative valuation multiples as unavailable, not cheap."""
+    return value if value is not None and value > 0 else None
+
+
 def _percentage_points(value: float | None) -> float | None:
     if value is None:
         return None
@@ -200,8 +205,8 @@ def build_snapshot(
         or _ratio(liabilities, equity),
         "current_ratio": _latest(ratios, "current_ratio")
         or _ratio(current_assets, current_liabilities),
-        "pe": _latest(ratios, "pe_ratio", "p_e"),
-        "pb": _latest(ratios, "pb_ratio", "p_b"),
+        "pe": _positive_value(_latest(ratios, "pe_ratio", "p_e")),
+        "pb": _positive_value(_latest(ratios, "pb_ratio", "p_b")),
     }
 
     if company_type == "bank":
