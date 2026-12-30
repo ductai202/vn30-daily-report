@@ -207,3 +207,32 @@ def test_gemini_summarizer_parses_reader_aids_and_company_operations() -> None:
     assert narrative.quick_takeaways == ("Ý chính",)
     assert narrative.glossary[0].term == "ROE"
     assert narrative.companies[0].recent_operations == ("Ký hợp đồng mới",)
+
+
+def test_gemini_summarizer_retries_transient_503_error() -> None:
+    snapshot = FundamentalSnapshot("FPT", "FPT", "non_financial", "2026-Q2", {"roe": 0.25})
+    attempts: list[int] = []
+    delays: list[float] = []
+
+    class Models:
+        def generate_content(self, **_kwargs):
+            attempts.append(1)
+            if len(attempts) == 1:
+                raise RuntimeError("503 UNAVAILABLE: high demand")
+            return type(
+                "Response",
+                (),
+                {"text": '{"overview":"Ổn định sau retry.","companies":[]}'},
+            )()
+
+    narrative = GeminiSummarizer(
+        client=type("Client", (), {"models": Models()})(),
+        max_attempts=3,
+        retry_delay_seconds=2.0,
+        sleeper=delays.append,
+    ).summarize([ScoreResult(snapshot, 75.0, 0.8)])
+
+    assert len(attempts) == 2
+    assert delays == [2.0]
+    assert narrative.overview == "Ổn định sau retry."
+    assert narrative.warning is None

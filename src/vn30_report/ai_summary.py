@@ -1,4 +1,6 @@
 import json
+import time
+from collections.abc import Callable
 from dataclasses import asdict
 from typing import Any
 
@@ -163,6 +165,9 @@ class GeminiSummarizer:
         api_key: str | None = None,
         model: str = "gemini-3.5-flash-lite",
         client: Any | None = None,
+        max_attempts: int = 3,
+        retry_delay_seconds: float = 5.0,
+        sleeper: Callable[[float], None] = time.sleep,
     ) -> None:
         if client is None:
             from google import genai
@@ -172,6 +177,33 @@ class GeminiSummarizer:
             client = genai.Client(api_key=api_key)
         self.client = client
         self.model = model
+        self.max_attempts = max(1, max_attempts)
+        self.retry_delay_seconds = retry_delay_seconds
+        self._sleeper = sleeper
+
+    @staticmethod
+    def _is_transient_error(exc: BaseException) -> bool:
+        message = f"{type(exc).__name__}: {exc}".lower()
+        return any(
+            marker in message
+            for marker in ("503", "429", "unavailable", "resource_exhausted", "high demand")
+        )
+
+    def _generate_with_retry(self, prompt: str) -> Any:
+        last_exc: BaseException | None = None
+        for attempt in range(1, self.max_attempts + 1):
+            try:
+                return self.client.models.generate_content(
+                    model=self.model,
+                    contents=prompt,
+                    config={"response_mime_type": "application/json"},
+                )
+            except Exception as exc:
+                last_exc = exc
+                if attempt >= self.max_attempts or not self._is_transient_error(exc):
+                    raise
+                self._sleeper(self.retry_delay_seconds * (2 ** (attempt - 1)))
+        raise last_exc  # pragma: no cover
 
     def summarize(
         self,
@@ -183,15 +215,12 @@ class GeminiSummarizer:
         context = context or DailyContext()
         sector_by_symbol = sector_by_symbol or {}
         try:
-            response = self.client.models.generate_content(
-                model=self.model,
-                contents=build_prompt(
-                    candidates,
-                    context=context,
-                    sector_by_symbol=sector_by_symbol,
-                ),
-                config={"response_mime_type": "application/json"},
+            prompt = build_prompt(
+                candidates,
+                context=context,
+                sector_by_symbol=sector_by_symbol,
             )
+            response = self._generate_with_retry(prompt)
             payload = json.loads(response.text)
             if not isinstance(payload, dict) or not isinstance(payload.get("overview"), str):
                 raise ValueError("Gemini response has an invalid overview")
