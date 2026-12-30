@@ -162,10 +162,13 @@ def _source_ids(value: Any, allowed: set[str]) -> tuple[str, ...]:
 
 
 OPENROUTER_CHAT_URL = "https://openrouter.ai/api/v1/chat/completions"
+DEFAULT_GEMINI_FALLBACK_MODELS = ("gemini-2.5-flash-lite", "gemini-2.5-flash")
 DEFAULT_OPENROUTER_MODEL = "openrouter/free"
 DEFAULT_OPENROUTER_MODELS = (
-    "google/gemma-4-31b-it:free",
-    "google/gemma-4-26b-a4b-it:free",
+    "nvidia/nemotron-3.5-lightning:free",
+    "z-ai/glm-5.3:free",
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "liquid/lfm-3-1.7b:free",
     DEFAULT_OPENROUTER_MODEL,
 )
 
@@ -322,9 +325,10 @@ class GeminiSummarizer:
         api_key: str | None = None,
         model: str = "gemini-3.5-flash-lite",
         client: Any | None = None,
-        max_attempts: int = 3,
-        retry_delay_seconds: float = 5.0,
+        max_attempts: int = 2,
+        retry_delay_seconds: float = 4.0,
         sleeper: Callable[[float], None] = time.sleep,
+        gemini_fallback_models: tuple[str, ...] = DEFAULT_GEMINI_FALLBACK_MODELS,
         openrouter_api_key: str | None = None,
         openrouter_model: str | None = None,
         openrouter_models: tuple[str, ...] = DEFAULT_OPENROUTER_MODELS,
@@ -342,6 +346,9 @@ class GeminiSummarizer:
         self.max_attempts = max(1, max_attempts)
         self.retry_delay_seconds = retry_delay_seconds
         self._sleeper = sleeper
+        self.gemini_fallback_models = tuple(
+            candidate for candidate in gemini_fallback_models if candidate != model
+        )
         self.openrouter_api_key = openrouter_api_key or None
         self.openrouter_model = openrouter_model or openrouter_models[0]
         self.openrouter_models = (openrouter_model,) if openrouter_model else openrouter_models
@@ -356,21 +363,32 @@ class GeminiSummarizer:
             for marker in ("503", "429", "unavailable", "resource_exhausted", "high demand")
         )
 
-    def _generate_with_retry(self, prompt: str) -> Any:
+    def _generate_gemini(self, prompt: str, model: str, *, attempts: int) -> Any:
         last_exc: BaseException | None = None
-        for attempt in range(1, self.max_attempts + 1):
+        for attempt in range(1, attempts + 1):
             try:
                 return self.client.models.generate_content(
-                    model=self.model,
+                    model=model,
                     contents=prompt,
                     config={"response_mime_type": "application/json"},
                 )
             except Exception as exc:
                 last_exc = exc
-                if attempt >= self.max_attempts or not self._is_transient_error(exc):
+                if attempt >= attempts or not self._is_transient_error(exc):
                     raise
                 self._sleeper(self.retry_delay_seconds * (2 ** (attempt - 1)))
         raise last_exc  # pragma: no cover
+
+    def _generate_with_retry(self, prompt: str) -> tuple[Any, str]:
+        models = (self.model, *self.gemini_fallback_models)
+        errors: list[str] = []
+        for idx, model in enumerate(models):
+            attempts = self.max_attempts if idx == 0 else 1
+            try:
+                return self._generate_gemini(prompt, model, attempts=attempts), model
+            except Exception as exc:
+                errors.append(f"{model}: {type(exc).__name__}: {exc}")
+        raise RuntimeError("; ".join(errors))
 
     def _call_openrouter_model(self, prompt: str, model: str) -> tuple[dict[str, Any], str]:
         response = self._openrouter_requester(
@@ -382,7 +400,7 @@ class GeminiSummarizer:
             json={
                 "model": model,
                 "messages": [{"role": "user", "content": prompt}],
-                "max_tokens": 4096,
+                "max_tokens": 6144,
             },
             timeout=self.openrouter_timeout_seconds,
         )
@@ -394,7 +412,13 @@ class GeminiSummarizer:
         message = choices[0].get("message") or {}
         content = message.get("content")
         if not isinstance(content, str) or not content.strip():
-            raise ValueError("OpenRouter response content is empty")
+            # Some OpenRouter reasoning models place output under `reasoning`
+            # when their thinking budget fills `content`.
+            reasoning = message.get("reasoning")
+            if isinstance(reasoning, str) and "{" in reasoning and "}" in reasoning:
+                content = reasoning
+            else:
+                raise ValueError("OpenRouter response content is empty")
         used_model = str(data.get("model") or model)
         return _extract_json_object(content), used_model
 
@@ -422,13 +446,19 @@ class GeminiSummarizer:
             sector_by_symbol=sector_by_symbol,
         )
         try:
-            response = self._generate_with_retry(prompt)
+            response, used_model = self._generate_with_retry(prompt)
             payload = _extract_json_object(response.text)
+            warning = (
+                f"Đã dùng fallback Gemini ({used_model}) do {self.model} tạm lỗi."
+                if used_model != self.model
+                else None
+            )
             return _parse_narrative(
                 payload,
                 candidates,
                 context=context,
                 sector_by_symbol=sector_by_symbol,
+                warning=warning,
             )
         except Exception as gemini_exc:
             if self.openrouter_api_key:
