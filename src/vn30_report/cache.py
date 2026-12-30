@@ -81,8 +81,13 @@ class SnapshotCache:
             )
         except (KeyError, TypeError, ValueError):
             return None
+        cache_note = (
+            "Dữ liệu tài chính từ bản lưu trong ngày"
+            if age_days == 0
+            else f"Dữ liệu tài chính từ cache {age_days} ngày tuổi"
+        )
         snapshot = replace(
             snapshot,
-            warnings=snapshot.warnings + (f"Dữ liệu tài chính từ cache {age_days} ngày tuổi",),
+            warnings=snapshot.warnings + (cache_note,),
         )
         return CachedSnapshot(snapshot, fetched_at, age_days)

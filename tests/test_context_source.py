@@ -217,3 +217,31 @@ def test_context_collector_prioritizes_official_sources() -> None:
 
     assert context.items[0].source_tier == "official"
     assert context.items[0].source == "Ngân hàng Nhà nước Việt Nam"
+
+
+def test_context_collector_stops_google_news_requests_after_429() -> None:
+    calls: list[str] = []
+    delays: list[float] = []
+
+    def requester(url, **_kwargs):
+        calls.append(url)
+        response = requests.Response()
+        response.status_code = 429
+        response.url = url
+        raise requests.HTTPError("429 Client Error: Too Many Requests", response=response)
+
+    collector = RssContextCollector(
+        feeds=(),
+        requester=requester,
+        now=lambda: datetime(2026, 8, 18, 8, 0, tzinfo=UTC),
+        company_search_enabled=True,
+        google_news_delay_seconds=1.0,
+        sleeper=delays.append,
+    )
+
+    context = collector.collect(companies=(("MBB", "MBB"), ("SSB", "SSB"), ("GAS", "GAS")))
+
+    assert len(calls) == 1
+    assert delays == []
+    assert len(context.errors) == 1
+    assert "429" in context.errors[0]

@@ -39,7 +39,7 @@ def test_production_settings_configure_kbs_resilience() -> None:
 
     settings = load_settings(config)
 
-    assert settings.kbs_probe_timeout_seconds == 5
+    assert settings.kbs_probe_timeout_seconds == 12
     assert settings.financial_cache_max_age_days == 14
     assert settings.financial_cache_path == Path(".cache/vn30-fundamentals.json")
 

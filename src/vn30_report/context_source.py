@@ -1,4 +1,5 @@
 import re
+import time
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -192,6 +193,8 @@ class RssContextCollector:
         max_items_per_source: int = 10,
         company_search_enabled: bool = False,
         max_total_items: int = 12,
+        google_news_delay_seconds: float = 1.2,
+        sleeper: Callable[[float], None] = time.sleep,
     ) -> None:
         self.feeds = feeds
         self.macro_queries = macro_queries
@@ -203,6 +206,8 @@ class RssContextCollector:
         self.max_items_per_source = max_items_per_source
         self.company_search_enabled = company_search_enabled
         self.max_total_items = max_total_items
+        self.google_news_delay_seconds = google_news_delay_seconds
+        self._sleeper = sleeper
 
     def _company_feed(self, symbol: str, company_name: str) -> ContextFeed:
         query = f'"{symbol}" "{company_name}" chứng khoán'
@@ -218,7 +223,13 @@ class RssContextCollector:
     def _fetch(self, feed: ContextFeed, symbols: tuple[str, ...]) -> list[ContextItem]:
         response = self.requester(
             feed.url,
-            headers={"User-Agent": "vn30-daily-report/1.0"},
+            headers={
+                "User-Agent": (
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                    "AppleWebKit/537.36 Chrome/124 Safari/537.36"
+                ),
+                "Accept": "application/rss+xml,application/xml,text/xml,*/*",
+            },
             timeout=(self.timeout_seconds, self.timeout_seconds),
         )
         response.raise_for_status()
@@ -278,10 +289,27 @@ class RssContextCollector:
 
         collected: list[ContextItem] = []
         errors: list[str] = []
+        google_news_blocked = False
+        google_news_requests = 0
         for feed, symbols in requests_to_make:
+            is_google_news = feed.url.startswith(GOOGLE_NEWS_SEARCH_URL)
+            if is_google_news and google_news_blocked:
+                continue
+            if is_google_news and google_news_requests > 0 and self.google_news_delay_seconds > 0:
+                self._sleeper(self.google_news_delay_seconds)
+            if is_google_news:
+                google_news_requests += 1
             try:
                 collected.extend(self._fetch(feed, symbols))
             except Exception as exc:
+                status = getattr(getattr(exc, "response", None), "status_code", None)
+                if is_google_news and (status == 429 or "429" in str(exc)):
+                    google_news_blocked = True
+                    errors.append(
+                        "Google News tạm giới hạn tần suất (HTTP 429) — "
+                        "đã bỏ qua các truy vấn tin bổ sung."
+                    )
+                    continue
                 errors.append(f"{feed.name}: {type(exc).__name__}: {exc}")
 
         unique = _deduplicate(collected)

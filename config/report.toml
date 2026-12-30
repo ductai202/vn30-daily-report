@@ -14,7 +14,7 @@ fallback_symbols = [
 ]
 
 [resilience]
-kbs_probe_timeout_seconds = 5
+kbs_probe_timeout_seconds = 12
 financial_cache_max_age_days = 14
 financial_cache_path = ".cache/vn30-fundamentals.json"
 
