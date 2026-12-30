@@ -1,8 +1,11 @@
 import json
+import re
 import time
 from collections.abc import Callable
 from dataclasses import asdict
 from typing import Any
+
+import requests
 
 from vn30_report.models import (
     BriefItem,
@@ -158,6 +161,155 @@ def _source_ids(value: Any, allowed: set[str]) -> tuple[str, ...]:
     return tuple(item for item in value if isinstance(item, str) and item in allowed)
 
 
+OPENROUTER_CHAT_URL = "https://openrouter.ai/api/v1/chat/completions"
+DEFAULT_OPENROUTER_MODEL = "openrouter/free"
+
+
+def _extract_json_object(raw_text: str) -> dict[str, Any]:
+    text = raw_text.strip()
+    fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, re.DOTALL | re.IGNORECASE)
+    if fenced:
+        text = fenced.group(1).strip()
+    try:
+        payload = json.loads(text)
+    except json.JSONDecodeError:
+        start = text.find("{")
+        end = text.rfind("}")
+        if start == -1 or end <= start:
+            raise
+        payload = json.loads(text[start : end + 1])
+    if not isinstance(payload, dict):
+        raise ValueError("Model response must be a JSON object")
+    return payload
+
+
+def _parse_narrative(
+    payload: dict[str, Any],
+    candidates: list[ScoreResult],
+    *,
+    context: DailyContext,
+    sector_by_symbol: dict[str, str],
+    warning: str | None = None,
+) -> ReportNarrative:
+    if not isinstance(payload.get("overview"), str):
+        raise ValueError("Model response has an invalid overview")
+
+    allowed_symbols = {candidate.snapshot.symbol for candidate in candidates}
+    allowed_source_ids = {f"ctx-{index}" for index, _item in enumerate(context.items, start=1)}
+    allowed_sectors = {
+        sector_by_symbol[symbol] for symbol in allowed_symbols if symbol in sector_by_symbol
+    }
+    sector_implications: list[SectorNarrative] = []
+    raw_sector_implications = payload.get("sector_implications", [])
+    if isinstance(raw_sector_implications, list):
+        for implication in raw_sector_implications:
+            if (
+                not isinstance(implication, dict)
+                or implication.get("sector") not in allowed_sectors
+                or not isinstance(implication.get("impact"), str)
+            ):
+                continue
+            sector_implications.append(
+                SectorNarrative(
+                    sector=implication["sector"],
+                    impact=implication["impact"],
+                    source_ids=_source_ids(implication.get("source_ids"), allowed_source_ids),
+                )
+            )
+    companies: list[CompanyNarrative] = []
+    raw_companies = payload.get("companies", [])
+    if not isinstance(raw_companies, list):
+        raise ValueError("Model response has an invalid companies list")
+    for company in raw_companies:
+        if not isinstance(company, dict) or company.get("symbol") not in allowed_symbols:
+            continue
+        if not isinstance(company.get("thesis"), str):
+            raise ValueError("Model response has an invalid thesis")
+        companies.append(
+            CompanyNarrative(
+                symbol=company["symbol"],
+                thesis=company["thesis"],
+                positives=_string_list(company.get("positives")),
+                risks=_string_list(company.get("risks")),
+                outside_context=(
+                    company.get("outside_context")
+                    if isinstance(company.get("outside_context"), str)
+                    else None
+                ),
+                source_ids=_source_ids(company.get("source_ids"), allowed_source_ids),
+                business_summary=(
+                    company.get("business_summary")
+                    if isinstance(company.get("business_summary"), str)
+                    else None
+                ),
+                financial_change=(
+                    company.get("financial_change")
+                    if isinstance(company.get("financial_change"), str)
+                    else None
+                ),
+                recent_operations=_optional_string_list(company.get("recent_operations")),
+                plain_language_explanation=(
+                    company.get("plain_language_explanation")
+                    if isinstance(company.get("plain_language_explanation"), str)
+                    else None
+                ),
+                watch_items=_optional_string_list(company.get("watch_items")),
+                data_quality=(
+                    company.get("data_quality")
+                    if isinstance(company.get("data_quality"), str)
+                    else None
+                ),
+            )
+        )
+    brief: list[BriefItem] = []
+    raw_brief = payload.get("daily_brief", [])
+    if isinstance(raw_brief, list):
+        for item in raw_brief:
+            if (
+                isinstance(item, dict)
+                and isinstance(item.get("source_id"), str)
+                and item["source_id"] in allowed_source_ids
+                and isinstance(item.get("summary"), str)
+                and item["summary"].strip()
+            ):
+                brief.append(BriefItem(item["source_id"], item["summary"].strip()))
+    # Even if the model omits the optional field, retain source-backed
+    # snippets so the email never degrades to a list of links only.
+    known_brief_ids = {item.source_id for item in brief}
+    for index, context_item in enumerate(context.items, start=1):
+        source_id = f"ctx-{index}"
+        if context_item.summary and source_id not in known_brief_ids:
+            brief.append(BriefItem(source_id, context_item.summary))
+    glossary: list[GlossaryItem] = []
+    raw_glossary = payload.get("glossary", [])
+    if isinstance(raw_glossary, list):
+        for item in raw_glossary:
+            if (
+                isinstance(item, dict)
+                and isinstance(item.get("term"), str)
+                and isinstance(item.get("explanation"), str)
+            ):
+                glossary.append(GlossaryItem(item["term"], item["explanation"]))
+    return ReportNarrative(
+        overview=payload["overview"],
+        companies=tuple(companies),
+        macro_overview=(
+            payload.get("macro_overview")
+            if isinstance(payload.get("macro_overview"), str)
+            else None
+        ),
+        sector_implications=tuple(sector_implications),
+        daily_brief=tuple(brief),
+        quick_takeaways=_optional_string_list(payload.get("quick_takeaways"))[:5],
+        market_view=(
+            payload.get("market_view") if isinstance(payload.get("market_view"), str) else None
+        ),
+        watch_items=_optional_string_list(payload.get("watch_items"))[:3],
+        glossary=tuple(glossary[:8]),
+        warning=warning,
+    )
+
+
 class GeminiSummarizer:
     def __init__(
         self,
@@ -168,6 +320,10 @@ class GeminiSummarizer:
         max_attempts: int = 3,
         retry_delay_seconds: float = 5.0,
         sleeper: Callable[[float], None] = time.sleep,
+        openrouter_api_key: str | None = None,
+        openrouter_model: str = DEFAULT_OPENROUTER_MODEL,
+        openrouter_requester: Any = requests.post,
+        openrouter_timeout_seconds: float = 60.0,
     ) -> None:
         if client is None:
             from google import genai
@@ -180,6 +336,10 @@ class GeminiSummarizer:
         self.max_attempts = max(1, max_attempts)
         self.retry_delay_seconds = retry_delay_seconds
         self._sleeper = sleeper
+        self.openrouter_api_key = openrouter_api_key or None
+        self.openrouter_model = openrouter_model
+        self._openrouter_requester = openrouter_requester
+        self.openrouter_timeout_seconds = openrouter_timeout_seconds
 
     @staticmethod
     def _is_transient_error(exc: BaseException) -> bool:
@@ -205,6 +365,31 @@ class GeminiSummarizer:
                 self._sleeper(self.retry_delay_seconds * (2 ** (attempt - 1)))
         raise last_exc  # pragma: no cover
 
+    def _call_openrouter(self, prompt: str) -> tuple[dict[str, Any], str]:
+        response = self._openrouter_requester(
+            OPENROUTER_CHAT_URL,
+            headers={
+                "Authorization": f"Bearer {self.openrouter_api_key}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": self.openrouter_model,
+                "messages": [{"role": "user", "content": prompt}],
+                "response_format": {"type": "json_object"},
+            },
+            timeout=self.openrouter_timeout_seconds,
+        )
+        response.raise_for_status()
+        data = response.json()
+        choices = data.get("choices") or []
+        if not choices or not isinstance(choices[0], dict):
+            raise ValueError("OpenRouter response has no choices")
+        content = (choices[0].get("message") or {}).get("content")
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError("OpenRouter response content is empty")
+        used_model = str(data.get("model") or self.openrouter_model)
+        return _extract_json_object(content), used_model
+
     def summarize(
         self,
         candidates: list[ScoreResult],
@@ -214,141 +399,46 @@ class GeminiSummarizer:
     ) -> ReportNarrative:
         context = context or DailyContext()
         sector_by_symbol = sector_by_symbol or {}
+        prompt = build_prompt(
+            candidates,
+            context=context,
+            sector_by_symbol=sector_by_symbol,
+        )
         try:
-            prompt = build_prompt(
+            response = self._generate_with_retry(prompt)
+            payload = _extract_json_object(response.text)
+            return _parse_narrative(
+                payload,
                 candidates,
                 context=context,
                 sector_by_symbol=sector_by_symbol,
             )
-            response = self._generate_with_retry(prompt)
-            payload = json.loads(response.text)
-            if not isinstance(payload, dict) or not isinstance(payload.get("overview"), str):
-                raise ValueError("Gemini response has an invalid overview")
-
-            allowed_symbols = {candidate.snapshot.symbol for candidate in candidates}
-            allowed_source_ids = {
-                f"ctx-{index}" for index, _item in enumerate(context.items, start=1)
-            }
-            allowed_sectors = {
-                sector_by_symbol[symbol] for symbol in allowed_symbols if symbol in sector_by_symbol
-            }
-            sector_implications: list[SectorNarrative] = []
-            raw_sector_implications = payload.get("sector_implications", [])
-            if isinstance(raw_sector_implications, list):
-                for implication in raw_sector_implications:
-                    if (
-                        not isinstance(implication, dict)
-                        or implication.get("sector") not in allowed_sectors
-                        or not isinstance(implication.get("impact"), str)
-                    ):
-                        continue
-                    sector_implications.append(
-                        SectorNarrative(
-                            sector=implication["sector"],
-                            impact=implication["impact"],
-                            source_ids=_source_ids(
-                                implication.get("source_ids"), allowed_source_ids
-                            ),
-                        )
-                    )
-            companies: list[CompanyNarrative] = []
-            raw_companies = payload.get("companies", [])
-            if not isinstance(raw_companies, list):
-                raise ValueError("Gemini response has an invalid companies list")
-            for company in raw_companies:
-                if not isinstance(company, dict) or company.get("symbol") not in allowed_symbols:
-                    continue
-                if not isinstance(company.get("thesis"), str):
-                    raise ValueError("Gemini response has an invalid thesis")
-                companies.append(
-                    CompanyNarrative(
-                        symbol=company["symbol"],
-                        thesis=company["thesis"],
-                        positives=_string_list(company.get("positives")),
-                        risks=_string_list(company.get("risks")),
-                        outside_context=(
-                            company.get("outside_context")
-                            if isinstance(company.get("outside_context"), str)
-                            else None
-                        ),
-                        source_ids=_source_ids(company.get("source_ids"), allowed_source_ids),
-                        business_summary=(
-                            company.get("business_summary")
-                            if isinstance(company.get("business_summary"), str)
-                            else None
-                        ),
-                        financial_change=(
-                            company.get("financial_change")
-                            if isinstance(company.get("financial_change"), str)
-                            else None
-                        ),
-                        recent_operations=_optional_string_list(
-                            company.get("recent_operations")
-                        ),
-                        plain_language_explanation=(
-                            company.get("plain_language_explanation")
-                            if isinstance(company.get("plain_language_explanation"), str)
-                            else None
-                        ),
-                        watch_items=_optional_string_list(company.get("watch_items")),
-                        data_quality=(
-                            company.get("data_quality")
-                            if isinstance(company.get("data_quality"), str)
-                            else None
+        except Exception as gemini_exc:
+            if self.openrouter_api_key:
+                try:
+                    payload, used_model = self._call_openrouter(prompt)
+                    return _parse_narrative(
+                        payload,
+                        candidates,
+                        context=context,
+                        sector_by_symbol=sector_by_symbol,
+                        warning=(
+                            f"Đã dùng fallback OpenRouter ({used_model}) "
+                            f"do Gemini lỗi: {type(gemini_exc).__name__}"
                         ),
                     )
-                )
-            brief: list[BriefItem] = []
-            raw_brief = payload.get("daily_brief", [])
-            if isinstance(raw_brief, list):
-                for item in raw_brief:
-                    if (
-                        isinstance(item, dict)
-                        and isinstance(item.get("source_id"), str)
-                        and item["source_id"] in allowed_source_ids
-                        and isinstance(item.get("summary"), str)
-                        and item["summary"].strip()
-                    ):
-                        brief.append(BriefItem(item["source_id"], item["summary"].strip()))
-            # Even if the model omits the optional field, retain source-backed
-            # snippets so the email never degrades to a list of links only.
-            known_brief_ids = {item.source_id for item in brief}
-            for index, context_item in enumerate(context.items, start=1):
-                source_id = f"ctx-{index}"
-                if context_item.summary and source_id not in known_brief_ids:
-                    brief.append(BriefItem(source_id, context_item.summary))
-            glossary: list[GlossaryItem] = []
-            raw_glossary = payload.get("glossary", [])
-            if isinstance(raw_glossary, list):
-                for item in raw_glossary:
-                    if (
-                        isinstance(item, dict)
-                        and isinstance(item.get("term"), str)
-                        and isinstance(item.get("explanation"), str)
-                    ):
-                        glossary.append(GlossaryItem(item["term"], item["explanation"]))
-            return ReportNarrative(
-                overview=payload["overview"],
-                companies=tuple(companies),
-                macro_overview=(
-                    payload.get("macro_overview")
-                    if isinstance(payload.get("macro_overview"), str)
-                    else None
-                ),
-                sector_implications=tuple(sector_implications),
-                daily_brief=tuple(brief),
-                quick_takeaways=_optional_string_list(payload.get("quick_takeaways"))[:5],
-                market_view=(
-                    payload.get("market_view")
-                    if isinstance(payload.get("market_view"), str)
-                    else None
-                ),
-                watch_items=_optional_string_list(payload.get("watch_items"))[:3],
-                glossary=tuple(glossary[:8]),
-            )
-        except Exception as exc:
+                except Exception as openrouter_exc:
+                    return ReportNarrative(
+                        overview="Không có phần nhận xét AI; xem bảng điểm định lượng bên dưới.",
+                        companies=(),
+                        warning=(
+                            f"Gemini unavailable: {type(gemini_exc).__name__}: {gemini_exc}; "
+                            f"OpenRouter fallback failed: "
+                            f"{type(openrouter_exc).__name__}: {openrouter_exc}"
+                        ),
+                    )
             return ReportNarrative(
                 overview="Không có phần nhận xét AI; xem bảng điểm định lượng bên dưới.",
                 companies=(),
-                warning=f"Gemini unavailable: {type(exc).__name__}: {exc}",
+                warning=f"Gemini unavailable: {type(gemini_exc).__name__}: {gemini_exc}",
             )

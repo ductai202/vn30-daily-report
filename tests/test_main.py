@@ -46,16 +46,27 @@ fallback_symbols = ["FPT"]
             return ReportNarrative("Tổng quan dry-run", ())
 
     configured_keys: list[str] = []
+    summarizer_kwargs: dict[str, object] = {}
+
+    def summarizer_factory(**kwargs):
+        summarizer_kwargs.update(kwargs)
+        return Summarizer()
+
     exit_code = run(
         ["--config", str(config), "--output", str(output)],
-        environ={"GEMINI_API_KEY": "test-key", "VNSTOCK_API_KEY": "vnstock-key"},
+        environ={
+            "GEMINI_API_KEY": "test-key",
+            "OPENROUTER_KEY": "openrouter-test-key",
+            "VNSTOCK_API_KEY": "vnstock-key",
+        },
         data_source_factory=lambda **_kwargs: Source(),
-        summarizer_factory=lambda **_kwargs: Summarizer(),
+        summarizer_factory=summarizer_factory,
         vnstock_key_setup=configured_keys.append,
     )
 
     assert exit_code == 0
     assert configured_keys == ["vnstock-key"]
+    assert summarizer_kwargs["openrouter_api_key"] == "openrouter-test-key"
     assert "Tổng quan dry-run" in output.read_text(encoding="utf-8")
 
 

@@ -57,6 +57,7 @@ def run(
     summarizer = summarizer_factory(
         api_key=environ["GEMINI_API_KEY"],
         model=settings.gemini_model,
+        openrouter_api_key=environ.get("OPENROUTER_KEY"),
     )
     context_source = None
     if settings.context_enabled:

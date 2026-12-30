@@ -236,3 +236,75 @@ def test_gemini_summarizer_retries_transient_503_error() -> None:
     assert delays == [2.0]
     assert narrative.overview == "Ổn định sau retry."
     assert narrative.warning is None
+
+
+def test_gemini_summarizer_falls_back_to_openrouter_free_model() -> None:
+    snapshot = FundamentalSnapshot("FPT", "FPT", "non_financial", "2026-Q2", {"roe": 0.25})
+    captured: dict[str, object] = {}
+
+    class Models:
+        def generate_content(self, **_kwargs):
+            raise RuntimeError("503 UNAVAILABLE: high demand")
+
+    class FakeResponse:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return {
+                "model": "google/gemma-4-26b-a4b-it:free",
+                "choices": [
+                    {
+                        "message": {
+                            "content": (
+                                "```json\n"
+                                '{"overview":"Phân tích từ OpenRouter.",'
+                                '"companies":[{"symbol":"FPT","thesis":"Ổn định.",'
+                                '"positives":["ROE cao"],"risks":["Cần theo dõi"]}]}\n'
+                                "```"
+                            )
+                        }
+                    }
+                ],
+            }
+
+    def fake_post(url, headers, json, timeout):
+        captured.update(url=url, headers=headers, json=json, timeout=timeout)
+        return FakeResponse()
+
+    narrative = GeminiSummarizer(
+        client=type("Client", (), {"models": Models()})(),
+        max_attempts=1,
+        openrouter_api_key="or-test-key",
+        openrouter_requester=fake_post,
+    ).summarize([ScoreResult(snapshot, 75.0, 0.8)])
+
+    assert captured["headers"]["Authorization"] == "Bearer or-test-key"
+    assert captured["json"]["model"] == "openrouter/free"
+    assert narrative.overview == "Phân tích từ OpenRouter."
+    assert narrative.companies[0].symbol == "FPT"
+    assert narrative.warning is not None
+    assert "OpenRouter" in narrative.warning
+
+
+def test_gemini_and_openrouter_failure_returns_quantitative_fallback() -> None:
+    snapshot = FundamentalSnapshot("FPT", "FPT", "non_financial", "2026-Q2", {"roe": 0.25})
+
+    class Models:
+        def generate_content(self, **_kwargs):
+            raise RuntimeError("503 UNAVAILABLE")
+
+    def fake_post(*_args, **_kwargs):
+        raise RuntimeError("openrouter timeout")
+
+    narrative = GeminiSummarizer(
+        client=type("Client", (), {"models": Models()})(),
+        max_attempts=1,
+        openrouter_api_key="or-test-key",
+        openrouter_requester=fake_post,
+    ).summarize([ScoreResult(snapshot, 75.0, 0.8)])
+
+    assert narrative.companies == ()
+    assert narrative.warning is not None
+    assert "Gemini unavailable" in narrative.warning
+    assert "OpenRouter fallback failed" in narrative.warning
