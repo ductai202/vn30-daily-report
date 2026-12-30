@@ -7,6 +7,10 @@ from typing import Any
 import pandas as pd
 
 from vn30_report.cache import SnapshotCache
+from vn30_report.market_fallback import (
+    collect_fallback_market,
+    enrich_snapshots_with_ssi,
+)
 from vn30_report.models import (
     CompanyType,
     ContextItem,
@@ -331,6 +335,7 @@ class VnstockDataSource:
         cache: SnapshotCache | None = None,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         cache_max_age_days: int = 14,
+        fallback_market_collector: Callable[..., Any] | None = None,
     ) -> None:
         use_production_clients = reference is None and fundamental is None
         if reference is None or fundamental is None:
@@ -350,6 +355,11 @@ class VnstockDataSource:
         self.cache = cache
         self.now = now
         self.cache_max_age_days = cache_max_age_days
+        self._fallback_market_collector = (
+            fallback_market_collector
+            if fallback_market_collector is not None
+            else (collect_fallback_market if use_production_clients else None)
+        )
         self._circuit_open = False
 
     def _cached_snapshots(self, symbols: tuple[str, ...]) -> tuple[FundamentalSnapshot, ...]:
@@ -577,7 +587,15 @@ class VnstockDataSource:
                 errors = [f"{health.source} unavailable: {health.detail}"]
                 if cached:
                     errors.append(f"Dùng {len(cached)}/{len(self.fallback_symbols)} mã từ cache")
-                return DataCollection(cached, tuple(errors))
+                market_snapshot: MarketSnapshot | None = None
+                if self._fallback_market_collector is not None:
+                    quotes, market_snapshot, fb_errors = self._fallback_market_collector(
+                        now=self.now()
+                    )
+                    if quotes:
+                        cached = enrich_snapshots_with_ssi(cached, quotes)
+                    errors.extend(fb_errors)
+                return DataCollection(cached, tuple(errors), market_snapshot)
         try:
             members = self._members()
             if not members:
@@ -609,4 +627,9 @@ class VnstockDataSource:
                 errors.append(f"{symbol}: {type(exc).__name__}: {exc}")
         snapshot_tuple = tuple(snapshots)
         market_snapshot = self._collect_market_snapshot(snapshot_tuple)
+        if market_snapshot is None and self._fallback_market_collector is not None:
+            quotes, market_snapshot, fb_errors = self._fallback_market_collector(now=self.now())
+            if quotes:
+                snapshot_tuple = enrich_snapshots_with_ssi(snapshot_tuple, quotes)
+            errors.extend(fb_errors)
         return DataCollection(snapshot_tuple, tuple(errors), market_snapshot)
