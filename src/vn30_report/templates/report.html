@@ -42,8 +42,13 @@
     <main style="padding:22px 24px 28px;">
 
       {% if narrative.warning %}
-      <div style="padding:10px 14px;margin-bottom:20px;border-radius:10px;background:#fef6e7;color:#8a5315;font:13px/1.5 Arial,sans-serif;">
-        {{ narrative.warning }}
+      <div style="padding:10px 14px;margin-bottom:20px;border-radius:10px;background:#fef6e7;color:#8a5315;font:12px/1.5 Arial,sans-serif;">
+        <strong>Lưu ý AI:</strong>
+        {% if 'Gemini unavailable' in narrative.warning %}
+          Hôm nay phần nhận xét AI tạm gián đoạn — bảng điểm và biểu đồ bên dưới vẫn đầy đủ.
+        {% else %}
+          {{ narrative.warning|short_error }}
+        {% endif %}
       </div>
       {% endif %}
 
@@ -362,24 +367,16 @@
       </section>
       {% endif %}
 
-      <!-- COLLAPSED TECHNICAL STATUS -->
+      <!-- CLEAN TECHNICAL STATUS (Gmail ignores <details>, so keep concise) -->
       {% if collection_errors or context.errors %}
       <section style="margin-top:20px;padding-top:14px;border-top:1px solid #ece6dc;">
-        <details>
-          <summary style="cursor:pointer;font:12px Arial,sans-serif;color:#7a8980;">
-            Ghi chú kỹ thuật nguồn dữ liệu ({{ (collection_errors|length) + (context.errors|length) }})
-          </summary>
-          {% if collection_errors %}
-          <ul style="margin:6px 0 0;padding-left:18px;font:11px/1.5 Consolas,monospace;color:#7f1d1d;">
-            {% for error in collection_errors %}<li>{{ error }}</li>{% endfor %}
-          </ul>
-          {% endif %}
-          {% if context.errors %}
-          <ul style="margin:6px 0 0;padding-left:18px;font:11px/1.5 Consolas,monospace;color:#7f1d1d;">
-            {% for error in context.errors %}<li>{{ error }}</li>{% endfor %}
-          </ul>
-          {% endif %}
-        </details>
+        <div style="font:600 12px Arial,sans-serif;color:#66756d;margin-bottom:6px;">
+          Trạng thái nguồn dữ liệu
+        </div>
+        <ul style="margin:0;padding-left:18px;font:12px/1.55 Arial,sans-serif;color:#7a8980;">
+          {% for error in collection_errors %}<li>{{ error|short_error }}</li>{% endfor %}
+          {% for error in context.errors %}<li>{{ error|short_error }}</li>{% endfor %}
+        </ul>
       </section>
       {% endif %}
     </main>

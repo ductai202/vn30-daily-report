@@ -308,3 +308,13 @@ def test_gemini_and_openrouter_failure_returns_quantitative_fallback() -> None:
     assert narrative.warning is not None
     assert "Gemini unavailable" in narrative.warning
     assert "OpenRouter fallback failed" in narrative.warning
+
+
+def test_extract_json_object_recovers_trailing_comma_and_extra_text() -> None:
+    from vn30_report.ai_summary import _extract_json_object
+
+    raw = 'Đây là kết quả:\n{"overview": "Ổn định", "companies": [],}\nHy vọng hữu ích!'
+    parsed = _extract_json_object(raw)
+
+    assert parsed["overview"] == "Ổn định"
+    assert parsed["companies"] == []

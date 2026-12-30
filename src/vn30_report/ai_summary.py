@@ -106,7 +106,7 @@ không dùng số thập phân thô khi có thể diễn đạt thành phần tr
 Với từng công ty, mô tả doanh nghiệp làm gì, thay đổi tài chính, hoạt động gần đây và điều cần
 theo dõi. Nếu không có nguồn hoạt động mới, ghi rõ "Chưa có cập nhật hoạt động đáng chú ý".
 
-Trả về đúng một JSON object theo cấu trúc:
+Trả về đúng một JSON object hợp lệ (không thêm chữ ngoài JSON, không dấu phẩy thừa) theo cấu trúc:
 {{
   "overview": "nhận xét chung",
   "quick_takeaways": ["đúng 5 ý quan trọng nhất, ngôn ngữ dễ hiểu"],
@@ -178,17 +178,34 @@ def _extract_json_object(raw_text: str) -> dict[str, Any]:
     fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, re.DOTALL | re.IGNORECASE)
     if fenced:
         text = fenced.group(1).strip()
-    try:
-        payload = json.loads(text)
-    except json.JSONDecodeError:
-        start = text.find("{")
+    candidates = [text]
+    start = text.find("{")
+    if start != -1:
+        candidates.append(text[start:])
         end = text.rfind("}")
-        if start == -1 or end <= start:
-            raise
-        payload = json.loads(text[start : end + 1])
-    if not isinstance(payload, dict):
-        raise ValueError("Model response must be a JSON object")
-    return payload
+        if end > start:
+            candidates.append(text[start : end + 1])
+
+    decoder = json.JSONDecoder()
+    last_error: Exception | None = None
+    for candidate in candidates:
+        cleaned = re.sub(r",\s*([}\]])", r"\1", candidate)
+        for attempt in (candidate, cleaned):
+            try:
+                payload = json.loads(attempt)
+                if isinstance(payload, dict):
+                    return payload
+            except json.JSONDecodeError as exc:
+                last_error = exc
+            try:
+                payload, _end = decoder.raw_decode(attempt)
+                if isinstance(payload, dict):
+                    return payload
+            except json.JSONDecodeError as exc:
+                last_error = exc
+    if last_error is not None:
+        raise last_error
+    raise ValueError("Model response must be a JSON object")
 
 
 def _parse_narrative(

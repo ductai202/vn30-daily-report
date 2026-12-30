@@ -68,6 +68,18 @@ def _format_metric(value: float | None, name: str) -> str:
     return f"{value:.2f}x"
 
 
+def _short_error(message: str) -> str:
+    """Shorten verbose network/HTTP tracebacks for clean mobile email reading."""
+    text = re.sub(r"\s+", " ", str(message)).strip()
+    text = re.sub(r"HTTPSConnectionPool\([^)]*\):\s*", "", text)
+    text = re.sub(r"\s*\(Caused by [^)]+\)+", "", text)
+    text = re.sub(r"\s+for url:\s+\S+", "", text)
+    text = re.sub(r"\s+at 0x[0-9a-fA-F]+", "", text)
+    if len(text) > 140:
+        text = text[:137].rstrip() + "..."
+    return text
+
+
 def _safe_url(value: str) -> str:
     return value if urlsplit(value).scheme in {"http", "https"} else "#"
 
@@ -174,6 +186,7 @@ def render_report(
     environment.filters["safe_url"] = _safe_url
     environment.filters["price"] = _format_price
     environment.filters["score_bar_color"] = _score_bar_color
+    environment.filters["short_error"] = _short_error
     template = environment.get_template("report.html")
     context = context or DailyContext()
     sector_by_symbol = sector_by_symbol or {}
