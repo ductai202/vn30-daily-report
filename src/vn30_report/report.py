@@ -7,6 +7,12 @@ from urllib.parse import urlsplit
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup, escape
 
+from vn30_report.charts import (
+    overview_donut_chart_url,
+    performance_comparison_chart_url,
+    score_bar_chart_url,
+    valuation_scatter_chart_url,
+)
 from vn30_report.models import (
     DailyContext,
     ReportDiagnostics,
@@ -274,6 +280,19 @@ def render_report(
             + (context.market.decliners or 0)
             + (context.market.unchanged or 0)
         )
+    donut_chart_url, donut_chart_title = overview_donut_chart_url(
+        ranked_candidates,
+        context=context,
+        sector_by_symbol=sector_by_symbol,
+        sector_labels=SECTOR_LABELS,
+    )
+    charts = {
+        "score_bar": score_bar_chart_url(ranked_candidates),
+        "comparison": performance_comparison_chart_url(ranked_candidates),
+        "valuation": valuation_scatter_chart_url(ranked_candidates),
+        "donut": donut_chart_url,
+        "donut_title": donut_chart_title,
+    }
     return template.render(
         candidates=candidates,
         ranked_candidates=ranked_candidates,
@@ -282,6 +301,7 @@ def render_report(
         metric_scores_by_symbol=metric_scores_by_symbol,
         best_score=best_score,
         breadth_total=breadth_total,
+        charts=charts,
         narrative=linked_narrative,
         narratives=narratives,
         collection_errors=collection_errors,

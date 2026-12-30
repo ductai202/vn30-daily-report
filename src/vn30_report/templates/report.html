@@ -3,178 +3,163 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Báo cáo VN30 hằng ngày</title>
+  <title>Bản tin VN30 sáng nay</title>
 </head>
-<body style="margin:0;padding:0;background:#eef2f0;color:#17201b;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,Helvetica,sans-serif;">
-  <div style="max-width:720px;margin:0 auto;background:#ffffff;border-radius:0 0 12px 12px;overflow:hidden;">
+<body style="margin:0;padding:12px 0;background:#f5f2ec;color:#1e2b24;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
+  <div style="max-width:680px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e7e1d7;">
 
-    <!-- VIP HERO HEADER -->
-    <header style="padding:26px 24px 22px;background:#0f3a2a;color:#ffffff;border-bottom:4px solid #e9b949;">
-      <table role="presentation" style="width:100%;border-collapse:collapse;">
-        <tr>
-          <td>
-            <div style="font:700 11px/1.2 Arial,sans-serif;letter-spacing:1.2px;text-transform:uppercase;color:#f5d67b;">VN30 Morning Briefing · VIP</div>
-            <h1 style="margin:6px 0 4px;font:700 26px/1.2 Arial,Helvetica,sans-serif;letter-spacing:-.3px;color:#ffffff;">Bản tin VN30 hằng ngày</h1>
-            <div style="font:13px/1.4 Arial,sans-serif;color:#c9dfd4;">{{ generated_at.strftime('%d/%m/%Y · %H:%M') }} (GMT+7) · Dễ đọc cho nhà đầu tư cá nhân</div>
-          </td>
-        </tr>
-      </table>
+    <!-- WARM EDITORIAL OPENING -->
+    <header style="padding:28px 24px 22px;background:#faf8f4;border-bottom:1px solid #ece6dc;">
+      <div style="font:13px/1.4 Arial,sans-serif;color:#5f7066;">
+        {{ generated_at.strftime('%d/%m/%Y') }} · {{ generated_at.strftime('%H:%M') }} · Điểm tin ngắn cho nhà đầu tư cá nhân
+      </div>
+      <h1 style="margin:6px 0 8px;font:700 28px/1.2 -apple-system,'Segoe UI',Arial,sans-serif;letter-spacing:-0.4px;color:#16271f;">
+        Bản tin VN30 sáng nay
+      </h1>
+      <p style="margin:0;font:15px/1.55 Arial,sans-serif;color:#415249;">
+        Tóm gọn diễn biến thị trường, vài con số dễ hiểu và các mã có nền tảng đáng theo dõi hôm nay.
+      </p>
 
-      <!-- KPI STRIP -->
-      <table role="presentation" style="width:100%;border-collapse:separate;border-spacing:6px 0;margin:16px -6px 0;">
+      <!-- CLEAN INLINE STATS (NO HEAVY BOXES) -->
+      <table role="presentation" style="width:100%;border-collapse:collapse;margin-top:18px;border-top:1px solid #e9e3d9;">
         <tr>
-          <td style="width:25%;padding:10px 8px;background:rgba(255,255,255,0.10);border-radius:8px;text-align:center;">
-            <div style="font:700 18px/1.1 Arial,sans-serif;color:#ffffff;">{% if diagnostics %}{{ diagnostics.evaluated_count }}{% else %}{{ candidates|length }}{% endif %}</div>
-            <div style="margin-top:3px;font:11px Arial,sans-serif;color:#c9dfd4;">Mã theo dõi</div>
+          <td style="padding:12px 8px 0 0;width:33%;">
+            <div style="font:700 22px/1.1 Arial,sans-serif;color:#1f6f50;">{{ candidates|length }} mã</div>
+            <div style="margin-top:2px;font:12px Arial,sans-serif;color:#64756b;">Nổi bật hôm nay</div>
           </td>
-          <td style="width:25%;padding:10px 8px;background:rgba(255,255,255,0.10);border-radius:8px;text-align:center;">
-            <div style="font:700 18px/1.1 Arial,sans-serif;color:#f5d67b;">{{ candidates|length }}</div>
-            <div style="margin-top:3px;font:11px Arial,sans-serif;color:#c9dfd4;">Cổ phiếu nổi bật</div>
+          <td style="padding:12px 8px 0;width:33%;border-left:1px solid #ece6dc;">
+            <div style="font:700 22px/1.1 Arial,sans-serif;color:#16271f;">{% if best_score is not none %}{{ '%.1f'|format(best_score) }}{% else %}—{% endif %}</div>
+            <div style="margin-top:2px;font:12px Arial,sans-serif;color:#64756b;">Điểm cơ bản cao nhất</div>
           </td>
-          <td style="width:25%;padding:10px 8px;background:rgba(255,255,255,0.10);border-radius:8px;text-align:center;">
-            <div style="font:700 18px/1.1 Arial,sans-serif;color:#86efac;">{% if best_score is not none %}{{ '%.1f'|format(best_score) }}{% else %}—{% endif %}</div>
-            <div style="margin-top:3px;font:11px Arial,sans-serif;color:#c9dfd4;">Điểm cao nhất</div>
-          </td>
-          <td style="width:25%;padding:10px 8px;background:rgba(255,255,255,0.10);border-radius:8px;text-align:center;">
-            <div style="font:700 18px/1.1 Arial,sans-serif;color:#ffffff;">{% if diagnostics %}{{ '%.0f'|format(diagnostics.average_coverage * 100) }}%{% else %}100%{% endif %}</div>
-            <div style="margin-top:3px;font:11px Arial,sans-serif;color:#c9dfd4;">Độ phủ dữ liệu</div>
+          <td style="padding:12px 0 0 8px;width:34%;border-left:1px solid #ece6dc;">
+            <div style="font:700 22px/1.1 Arial,sans-serif;color:#16271f;">{% if diagnostics %}{{ '%.0f'|format(diagnostics.average_coverage * 100) }}%{% else %}100%{% endif %}</div>
+            <div style="margin-top:2px;font:12px Arial,sans-serif;color:#64756b;">Độ đầy đủ dữ liệu</div>
           </td>
         </tr>
       </table>
     </header>
 
-    <main style="padding:20px 18px 28px;">
+    <main style="padding:22px 24px 28px;">
 
       {% if narrative.warning %}
-      <div style="padding:10px 12px;margin-bottom:16px;border-left:4px solid #d97706;background:#fffbeb;border-radius:6px;font:12px/1.5 Arial,sans-serif;color:#92400e;">
-        <strong>Lưu ý hệ thống:</strong> {{ narrative.warning }}
+      <div style="padding:10px 14px;margin-bottom:20px;border-radius:10px;background:#fef6e7;color:#8a5315;font:13px/1.5 Arial,sans-serif;">
+        {{ narrative.warning }}
       </div>
       {% endif %}
 
-      <!-- QUICK 2-MINUTE READ -->
+      <!-- 2-MINUTE READ -->
       {% if narrative.quick_takeaways %}
-      <section style="margin-bottom:20px;padding:16px 18px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;">
-        <div style="font:700 11px Arial,sans-serif;letter-spacing:.8px;text-transform:uppercase;color:#15803d;">Tóm tắt nhanh</div>
-        <h2 style="margin:4px 0 10px;font:700 18px/1.3 Arial,sans-serif;color:#14532d;">Đọc nhanh trong 2 phút</h2>
-        <ol style="margin:0;padding-left:18px;font:14px/1.6 Arial,sans-serif;color:#1f2d25;">
-          {% for item in narrative.quick_takeaways %}<li style="margin-bottom:5px;">{{ item }}</li>{% endfor %}
-        </ol>
+      <section style="margin-bottom:26px;padding:18px 20px;background:#f2f8f5;border-radius:14px;">
+        <h2 style="margin:0 0 10px;font:700 18px/1.3 Arial,sans-serif;color:#184a36;">Đọc nhanh trong 2 phút</h2>
+        <ul style="margin:0;padding-left:18px;font:14px/1.65 Arial,sans-serif;color:#23332a;">
+          {% for item in narrative.quick_takeaways %}<li style="margin-bottom:6px;">{{ item }}</li>{% endfor %}
+        </ul>
         {% if narrative.market_view %}
-        <div style="margin-top:12px;padding:9px 12px;background:#ffffff;border:1px solid #dcfce7;border-radius:8px;font:13px/1.5 Arial,sans-serif;color:#14532d;">
+        <p style="margin:12px 0 0;padding-top:10px;border-top:1px solid #d7e8de;font:14px/1.55 Arial,sans-serif;color:#184a36;">
           <strong>Nhịp thị trường:</strong> {{ narrative.market_view }}
-        </div>
+        </p>
         {% endif %}
       </section>
       {% endif %}
 
       <!-- OVERVIEW -->
-      <section style="margin-bottom:20px;padding:0 2px;">
-        <h2 style="margin:0 0 8px;font:700 18px/1.3 Arial,sans-serif;color:#123c2b;">Tổng quan hôm nay</h2>
-        <p style="margin:0;font:14px/1.65 Arial,sans-serif;color:#2c3a32;">{{ narrative.overview }}</p>
+      <section style="margin-bottom:26px;">
+        <h2 style="margin:0 0 8px;font:700 19px/1.3 Arial,sans-serif;color:#16271f;">Tổng quan</h2>
+        <p style="margin:0;font:15px/1.65 Arial,sans-serif;color:#334239;">{{ narrative.overview }}</p>
         {% if diagnostics %}
-        <p style="margin:8px 0 0;font:12px/1.5 Arial,sans-serif;color:#64748b;">
-          Đã đánh giá {{ diagnostics.evaluated_count }} mã → {{ diagnostics.qualified_count }} đạt tiêu chí cơ bản ·
-          {{ diagnostics.below_score_count }} đủ dữ liệu nhưng dưới ngưỡng điểm · {{ diagnostics.insufficient_coverage_count }} thiếu độ phủ dữ liệu.
+        <p style="margin:8px 0 0;font:13px/1.5 Arial,sans-serif;color:#66756d;">
+          Đã đánh giá {{ diagnostics.evaluated_count }} mã · {{ diagnostics.qualified_count }} đạt bộ lọc ·
+          {{ diagnostics.insufficient_coverage_count }} thiếu độ phủ dữ liệu ·
+          {{ diagnostics.below_score_count }} đủ dữ liệu nhưng dưới ngưỡng điểm.
         </p>
         {% endif %}
       </section>
 
-      <!-- POTENTIAL STOCK PICKS & VISUAL RANKING CHART -->
+      <!-- VISUAL PICKS & SCORE CHART -->
       {% if ranked_candidates %}
-      <section style="margin-bottom:22px;padding:18px 16px;background:#f8faf9;border:1px solid #dbe5df;border-radius:12px;">
-        <div style="font:700 11px Arial,sans-serif;letter-spacing:.8px;text-transform:uppercase;color:#b45309;">Gợi ý tham khảo theo điểm cơ bản</div>
-        <h2 style="margin:4px 0 4px;font:700 19px/1.3 Arial,sans-serif;color:#0f3a2a;">Cổ phiếu tiềm năng hôm nay</h2>
-        <p style="margin:0 0 14px;font:12px/1.5 Arial,sans-serif;color:#526058;">
-          Xếp hạng dựa trên tăng trưởng, lợi nhuận (ROE), định giá (P/E, P/B) và độ an toàn tài chính. Chỉ phục vụ nghiên cứu, không phải lệnh mua/bán.
+      <section style="margin-bottom:28px;padding-top:22px;border-top:1px solid #ece6dc;">
+        <h2 style="margin:0 0 6px;font:700 20px/1.25 Arial,sans-serif;color:#16271f;">Gợi ý cổ phiếu đáng theo dõi</h2>
+        <p style="margin:0 0 14px;font:13px/1.55 Arial,sans-serif;color:#5c6c63;">
+          Điểm số tổng hợp từ tăng trưởng, sinh lời (ROE), độ an toàn tài chính và mức giá (P/E, P/B). Dùng để tham khảo nghiên cứu, không phải lời khuyên mua/bán.
         </p>
 
-        <!-- VISUAL SCORE BAR CHART -->
-        {% for item in ranked_candidates %}
-        {% set r = ratings[item.snapshot.symbol] %}
-        {% set tags = tags_by_symbol[item.snapshot.symbol] %}
-        {% set pct = item.total_score if item.total_score <= 100 else 100 %}
-        <div style="margin-bottom:10px;padding:11px 12px;background:#ffffff;border:1px solid #e5ece8;border-radius:9px;">
-          <table role="presentation" style="width:100%;border-collapse:collapse;">
-            <tr>
-              <td style="vertical-align:middle;">
-                <span style="display:inline-block;font:700 16px Arial,sans-serif;color:#0f3a2a;margin-right:6px;">{{ loop.index }}. {{ item.snapshot.symbol }}</span>
-                <span style="display:inline-block;padding:2px 8px;border-radius:99px;background:{{ r.bg }};color:{{ r.fg }};font:700 11px Arial,sans-serif;">{{ r.label }}</span>
-                {% if sector_by_symbol.get(item.snapshot.symbol) %}
-                <span style="display:inline-block;margin-left:4px;font:11px Arial,sans-serif;color:#64748b;">{{ sector_by_symbol.get(item.snapshot.symbol)|sector_label }}</span>
-                {% endif %}
-              </td>
-              <td style="text-align:right;vertical-align:middle;white-space:nowrap;">
-                <strong style="font:700 16px Arial,sans-serif;color:{{ r.fg }};">{{ '%.1f'|format(item.total_score) }}</strong><span style="font:11px Arial,sans-serif;color:#64748b;">/100</span>
-              </td>
-            </tr>
-          </table>
-
-          <!-- BAR -->
-          <table role="presentation" style="width:100%;border-collapse:collapse;margin:7px 0 6px;background:#edf2ef;border-radius:99px;overflow:hidden;">
-            <tr>
-              <td style="width:{{ '%.1f'|format(pct) }}%;height:9px;background:{{ r.bar }};font-size:1px;line-height:1px;border-radius:99px;">&nbsp;</td>
-              <td style="height:9px;font-size:1px;line-height:1px;">&nbsp;</td>
-            </tr>
-          </table>
-
-          <div style="font:12px/1.4 Arial,sans-serif;color:#475569;">
-            {% if item.snapshot.latest_price is not none %}
-              <strong>{{ item.snapshot.latest_price|price }}</strong>
-              {% if item.snapshot.price_change_percent is not none %}
-                <span style="color:{% if item.snapshot.price_change_percent > 0 %}#15803d{% elif item.snapshot.price_change_percent < 0 %}#b91c1c{% else %}#64748b{% endif %};font-weight:700;">({{ '%+.1f%%'|format(item.snapshot.price_change_percent * 100) }})</span>
-              {% endif %}
-              ·
-            {% endif %}
-            {% if tags %}
-              {% for tag in tags %}<span style="display:inline-block;padding:1px 6px;margin-right:3px;border-radius:4px;background:#f1f5f9;color:#334155;font:11px Arial,sans-serif;">{{ tag }}</span>{% endfor %}
-            {% else %}
-              <span style="color:#64748b;">Độ phủ {{ '%.0f'|format(item.coverage * 100) }}%</span>
-            {% endif %}
-          </div>
+        {% if charts.score_bar %}
+        <div style="margin-bottom:16px;text-align:center;">
+          <img src="{{ charts.score_bar }}" alt="Biểu đồ xếp hạng điểm cơ bản" style="width:100%;max-width:600px;height:auto;border-radius:10px;display:block;margin:0 auto;">
         </div>
-        {% endfor %}
+        {% endif %}
 
-        <!-- QUICK COMPARISON TABLE -->
-        <table role="presentation" style="width:100%;border-collapse:collapse;margin-top:12px;font:12px Arial,sans-serif;background:#ffffff;border-radius:8px;overflow:hidden;border:1px solid #e2e8f0;">
-          <tr style="background:#0f3a2a;color:#ffffff;">
-            <th style="padding:8px 8px;text-align:left;">Mã</th>
-            <th style="padding:8px 6px;text-align:right;">Điểm</th>
-            <th style="padding:8px 6px;text-align:right;">ROE</th>
-            <th style="padding:8px 6px;text-align:right;">Tăng LN</th>
-            <th style="padding:8px 8px;text-align:right;">P/E</th>
+        <!-- FRIENDLY SUMMARY TABLE -->
+        <table role="presentation" style="width:100%;border-collapse:collapse;font:13px Arial,sans-serif;">
+          <tr style="border-bottom:2px solid #e6dfd4;color:#5b6b62;">
+            <th style="padding:8px 6px 8px 0;text-align:left;font-weight:600;">Mã cổ phiếu</th>
+            <th style="padding:8px 6px;text-align:right;font-weight:600;">Điểm</th>
+            <th style="padding:8px 6px;text-align:right;font-weight:600;">ROE</th>
+            <th style="padding:8px 6px;text-align:right;font-weight:600;">Tăng LN</th>
+            <th style="padding:8px 0 8px 6px;text-align:right;font-weight:600;">P/E</th>
           </tr>
           {% for item in ranked_candidates %}
-          <tr style="{% if loop.index is even %}background:#f8fafc;{% endif %}">
-            <td style="padding:7px 8px;border-bottom:1px solid #edf2f7;font-weight:700;color:#0f3a2a;">{{ item.snapshot.symbol }}</td>
-            <td style="padding:7px 6px;border-bottom:1px solid #edf2f7;text-align:right;font-weight:700;">{{ '%.1f'|format(item.total_score) }}</td>
-            <td style="padding:7px 6px;border-bottom:1px solid #edf2f7;text-align:right;">{{ item.snapshot.metrics.get('roe')|metric('roe') }}</td>
-            <td style="padding:7px 6px;border-bottom:1px solid #edf2f7;text-align:right;color:{% if (item.snapshot.metrics.get('profit_growth') or 0) > 0 %}#15803d{% elif (item.snapshot.metrics.get('profit_growth') or 0) < 0 %}#b91c1c{% else %}#475569{% endif %};">{{ item.snapshot.metrics.get('profit_growth')|metric('profit_growth') }}</td>
-            <td style="padding:7px 8px;border-bottom:1px solid #edf2f7;text-align:right;">{{ item.snapshot.metrics.get('pe')|metric('pe') }}</td>
+          {% set r = ratings[item.snapshot.symbol] %}
+          {% set tags = tags_by_symbol[item.snapshot.symbol] %}
+          <tr style="border-bottom:1px solid #f0ebe2;">
+            <td style="padding:10px 6px 10px 0;">
+              <strong style="color:#16271f;font-size:14px;">{{ item.snapshot.symbol }}</strong>
+              <span style="margin-left:4px;font:12px Arial,sans-serif;color:{{ r.fg }};">{{ r.label }}</span>
+              {% if tags %}
+              <div style="margin-top:2px;font:12px Arial,sans-serif;color:#68776e;">{{ tags|join(' · ') }}</div>
+              {% endif %}
+            </td>
+            <td style="padding:10px 6px;text-align:right;font-weight:700;color:#16271f;vertical-align:top;">{{ '%.1f'|format(item.total_score) }}</td>
+            <td style="padding:10px 6px;text-align:right;color:#334239;vertical-align:top;">{{ item.snapshot.metrics.get('roe')|metric('roe') }}</td>
+            <td style="padding:10px 6px;text-align:right;vertical-align:top;color:{% if (item.snapshot.metrics.get('profit_growth') or 0) > 0 %}#1f6f50{% elif (item.snapshot.metrics.get('profit_growth') or 0) < 0 %}#b84a46{% else %}#5b6b62{% endif %};">{{ item.snapshot.metrics.get('profit_growth')|metric('profit_growth') }}</td>
+            <td style="padding:10px 0 10px 6px;text-align:right;color:#334239;vertical-align:top;">{{ item.snapshot.metrics.get('pe')|metric('pe') }}</td>
           </tr>
           {% endfor %}
         </table>
       </section>
+
+      <!-- VISUAL COMPARISON CHARTS -->
+      {% if charts.comparison or charts.valuation %}
+      <section style="margin-bottom:28px;padding-top:22px;border-top:1px solid #ece6dc;">
+        <h2 style="margin:0 0 6px;font:700 19px/1.3 Arial,sans-serif;color:#16271f;">So sánh trực quan giữa các mã</h2>
+        {% if charts.comparison %}
+        <div style="margin:14px 0 20px;">
+          <div style="font:600 14px Arial,sans-serif;color:#2c3b32;margin-bottom:4px;">Ai làm ăn sinh lời và tăng trưởng tốt hơn?</div>
+          <div style="font:12px/1.45 Arial,sans-serif;color:#66756d;margin-bottom:8px;">Cột càng cao thể hiện hiệu quả sinh lời (ROE) và tốc độ tăng doanh thu, lợi nhuận càng ấn tượng.</div>
+          <img src="{{ charts.comparison }}" alt="Biểu đồ so sánh ROE và tăng trưởng" style="width:100%;max-width:600px;height:auto;border-radius:10px;display:block;margin:0 auto;">
+        </div>
+        {% endif %}
+
+        {% if charts.valuation %}
+        <div style="margin:18px 0 6px;">
+          <div style="font:600 14px Arial,sans-serif;color:#2c3b32;margin-bottom:4px;">Góc nhìn giá rẻ hay đắt: P/E so với ROE</div>
+          <div style="font:12px/1.45 Arial,sans-serif;color:#66756d;margin-bottom:8px;">Mỗi chấm là một mã. Chấm nằm <strong>cao và lệch trái</strong> thường là mã sinh lời tốt nhưng giá chưa quá đắt.</div>
+          <img src="{{ charts.valuation }}" alt="Biểu đồ P/E so với ROE" style="width:100%;max-width:600px;height:auto;border-radius:10px;display:block;margin:0 auto;">
+        </div>
+        {% endif %}
+      </section>
+      {% endif %}
       {% endif %}
 
-      <!-- MARKET DASHBOARD + BREADTH BAR -->
-      {% if context.market %}
-      <section style="margin-bottom:22px;padding:16px;background:#ffffff;border:1px solid #dbe5df;border-radius:12px;">
-        <h2 style="margin:0 0 4px;font:700 18px/1.3 Arial,sans-serif;color:#0f3a2a;">Dashboard thị trường</h2>
-        <div style="margin-bottom:12px;font:12px/1.4 Arial,sans-serif;color:#64748b;">Phiên tham chiếu: {{ context.market.as_of }}</div>
-
+      <!-- MARKET DASHBOARD + DONUT -->
+      {% if context.market or charts.donut %}
+      <section style="margin-bottom:28px;padding-top:22px;border-top:1px solid #ece6dc;">
+        <h2 style="margin:0 0 6px;font:700 19px/1.3 Arial,sans-serif;color:#16271f;">Dashboard thị trường</h2>
+        {% if context.market %}
+        <div style="margin-bottom:12px;font:12px Arial,sans-serif;color:#66756d;">Phiên tham chiếu: {{ context.market.as_of }}</div>
         {% if context.market.indices %}
-        <table role="presentation" style="width:100%;border-collapse:separate;border-spacing:6px 0;margin:0 -6px 12px;">
+        <table role="presentation" style="width:100%;border-collapse:separate;border-spacing:8px 0;margin:0 -8px 14px;">
           <tr>
             {% for index in context.market.indices %}
             {% set is_up = index.change_percent is not none and index.change_percent > 0 %}
             {% set is_dn = index.change_percent is not none and index.change_percent < 0 %}
-            <td style="width:50%;padding:12px;background:{% if is_up %}#f0fdf4{% elif is_dn %}#fef2f2{% else %}#f8fafc{% endif %};border:1px solid {% if is_up %}#bbf7d0{% elif is_dn %}#fecaca{% else %}#e2e8f0{% endif %};border-radius:9px;">
-              <div style="font:700 12px Arial,sans-serif;color:#475569;">{{ index.symbol }}</div>
-              <div style="margin:4px 0 2px;font:700 21px/1.1 Arial,sans-serif;color:#0f172a;">{{ '%.2f'|format(index.close) }}</div>
-              <div style="font:700 13px Arial,sans-serif;color:{% if is_up %}#15803d{% elif is_dn %}#b91c1c{% else %}#475569{% endif %};">
+            <td style="padding:12px 14px;background:#faf8f4;border-radius:10px;border:1px solid #ece6dc;">
+              <div style="font:600 12px Arial,sans-serif;color:#5c6c63;">{{ index.symbol }}</div>
+              <div style="margin:3px 0;font:700 21px/1.1 Arial,sans-serif;color:#16271f;">{{ '%.2f'|format(index.close) }}</div>
+              <div style="font:600 13px Arial,sans-serif;color:{% if is_up %}#1f6f50{% elif is_dn %}#b84a46{% else %}#5b6b62{% endif %};">
                 {% if index.change_percent is not none %}{{ '%+.2f%%'|format(index.change_percent * 100) }}{% else %}N/A{% endif %}
                 {% if index.turnover is not none and index.average_turnover_20d %}
-                  <span style="font-weight:400;color:#64748b;"> · KL {{ '%.0f%%'|format(index.turnover / index.average_turnover_20d * 100) }} TB20</span>
+                  <span style="font-weight:400;color:#66756d;"> · KL {{ '%.0f%%'|format(index.turnover / index.average_turnover_20d * 100) }} TB20</span>
                 {% endif %}
               </div>
             </td>
@@ -182,27 +167,23 @@
           </tr>
         </table>
         {% endif %}
-
-        {% if breadth_total > 0 %}
-        {% set adv_pct = (context.market.advancers / breadth_total * 100) %}
-        {% set unc_pct = (context.market.unchanged / breadth_total * 100) %}
-        {% set dec_pct = (context.market.decliners / breadth_total * 100) %}
-        <div style="font:700 12px Arial,sans-serif;color:#334155;margin-bottom:6px;">
-          Độ rộng VN30: {{ context.market.advancers }} tăng · {{ context.market.decliners }} giảm · {{ context.market.unchanged }} đứng giá
-        </div>
-        <table role="presentation" style="width:100%;border-collapse:collapse;border-radius:99px;overflow:hidden;margin-bottom:6px;">
-          <tr>
-            {% if context.market.advancers > 0 %}<td style="width:{{ '%.1f'|format(adv_pct) }}%;height:12px;background:#16a34a;font-size:1px;line-height:1px;">&nbsp;</td>{% endif %}
-            {% if context.market.unchanged > 0 %}<td style="width:{{ '%.1f'|format(unc_pct) }}%;height:12px;background:#cbd5e1;font-size:1px;line-height:1px;">&nbsp;</td>{% endif %}
-            {% if context.market.decliners > 0 %}<td style="width:{{ '%.1f'|format(dec_pct) }}%;height:12px;background:#dc2626;font-size:1px;line-height:1px;">&nbsp;</td>{% endif %}
-          </tr>
-        </table>
+        {% if context.market.advancers is not none %}
+        <p style="margin:0 0 8px;font:13px/1.5 Arial,sans-serif;color:#334239;">
+          <strong>Độ rộng VN30:</strong> {{ context.market.advancers }} tăng · {{ context.market.decliners }} giảm · {{ context.market.unchanged }} đứng giá
+        </p>
         {% endif %}
-
         {% if context.market.leading_sectors %}
-        <div style="margin-top:8px;font:12px/1.6 Arial,sans-serif;color:#334155;">
+        <p style="margin:0 0 10px;font:13px/1.5 Arial,sans-serif;color:#334239;">
           <strong>Ngành dẫn dắt:</strong> {{ context.market.leading_sectors|map('sector_label')|join(', ') }} ·
           <strong>Ngành yếu:</strong> {{ context.market.lagging_sectors|map('sector_label')|join(', ') }}
+        </p>
+        {% endif %}
+        {% endif %}
+
+        {% if charts.donut %}
+        <div style="text-align:center;margin-top:8px;">
+          <div style="font:600 13px Arial,sans-serif;color:#334239;margin-bottom:4px;">{{ charts.donut_title }}</div>
+          <img src="{{ charts.donut }}" alt="{{ charts.donut_title }}" style="width:100%;max-width:340px;height:auto;display:block;margin:0 auto;">
         </div>
         {% endif %}
       </section>
@@ -210,61 +191,58 @@
 
       <!-- MACRO & NEWS -->
       {% if narrative.macro_overview or macro_items %}
-      <section style="margin-bottom:22px;padding:16px;background:#ffffff;border:1px solid #dbe5df;border-radius:12px;">
-        <h2 style="margin:0 0 8px;font:700 18px/1.3 Arial,sans-serif;color:#0f3a2a;">Bối cảnh vĩ mô hôm nay</h2>
+      <section style="margin-bottom:26px;padding-top:22px;border-top:1px solid #ece6dc;">
+        <h2 style="margin:0 0 8px;font:700 19px/1.3 Arial,sans-serif;color:#16271f;">Bối cảnh vĩ mô hôm nay</h2>
         {% if narrative.macro_overview %}
-        <p style="margin:0 0 12px;font:14px/1.65 Arial,sans-serif;color:#2c3a32;">{{ narrative.macro_overview }}</p>
+        <p style="margin:0 0 14px;font:14px/1.65 Arial,sans-serif;color:#334239;">{{ narrative.macro_overview }}</p>
         {% endif %}
-        {% if macro_items %}
-        <div style="margin:0 0 8px;font:700 12px Arial,sans-serif;color:#64748b;text-transform:uppercase;letter-spacing:.6px;">Bản tin chính</div>
         {% for source_id, item in macro_items %}
-        <div style="padding:9px 10px;margin-bottom:7px;background:#f8faf9;border-radius:8px;border-left:3px solid #16a34a;">
-          <a href="{{ item.url|safe_url }}" style="font:700 13px/1.4 Arial,sans-serif;color:#0f3a2a;text-decoration:none;">{{ item.title }}</a>
+        <div style="padding:10px 0;border-bottom:1px solid #f0ebe2;">
+          <a href="{{ item.url|safe_url }}" style="font:600 14px/1.4 Arial,sans-serif;color:#1f6f50;text-decoration:none;">{{ item.title }}</a>
           {% if brief_by_source.get(source_id) %}
-          <div style="margin-top:3px;font:12px/1.5 Arial,sans-serif;color:#475569;">{{ brief_by_source.get(source_id) }}</div>
+          <div style="margin-top:3px;font:13px/1.5 Arial,sans-serif;color:#4f5f56;">{{ brief_by_source.get(source_id) }}</div>
           {% elif item.summary %}
-          <div style="margin-top:3px;font:12px/1.5 Arial,sans-serif;color:#475569;">{{ item.summary }}</div>
+          <div style="margin-top:3px;font:13px/1.5 Arial,sans-serif;color:#4f5f56;">{{ item.summary }}</div>
           {% endif %}
-          <div style="margin-top:3px;font:11px Arial,sans-serif;color:#64748b;">{{ item.source }} · {{ item.published_at.strftime('%d/%m %H:%M') }}</div>
+          <div style="margin-top:3px;font:12px Arial,sans-serif;color:#7a8980;">{{ item.source }} · {{ item.published_at.strftime('%d/%m %H:%M') }}</div>
         </div>
         {% endfor %}
-        {% endif %}
       </section>
       {% endif %}
 
       {% if narrative.sector_implications %}
-      <section style="margin-bottom:22px;padding:16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
-        <h2 style="margin:0 0 10px;font:700 18px/1.3 Arial,sans-serif;color:#0f3a2a;">Tác động theo ngành</h2>
+      <section style="margin-bottom:26px;padding-top:22px;border-top:1px solid #ece6dc;">
+        <h2 style="margin:0 0 10px;font:700 19px/1.3 Arial,sans-serif;color:#16271f;">Tác động theo ngành</h2>
         {% for implication in narrative.sector_implications %}
-        <div style="padding:8px 10px;margin-bottom:6px;background:#ffffff;border-radius:7px;font:13px/1.55 Arial,sans-serif;color:#334155;">
-          <strong style="color:#0f3a2a;">{{ implication.sector|sector_label }}:</strong> {{ implication.impact }}
+        <p style="margin:0 0 9px;font:14px/1.6 Arial,sans-serif;color:#334239;">
+          <strong style="color:#16271f;">{{ implication.sector|sector_label }}:</strong> {{ implication.impact }}
           {% for source_id in implication.source_ids %}
             {% set source = context_sources.get(source_id) %}
-            {% if source %}<a href="{{ source.url|safe_url }}" style="color:#15803d;">{{ source.title }}</a>{% endif %}
+            {% if source %}<a href="{{ source.url|safe_url }}" style="color:#1f6f50;">{{ source.title }}</a>{% endif %}
           {% endfor %}
-        </div>
+        </p>
         {% endfor %}
       </section>
       {% endif %}
 
       {% if narrative.watch_items %}
-      <section style="margin-bottom:22px;padding:14px 16px;background:#fffbeb;border-left:4px solid #d97706;border-radius:8px;">
-        <h2 style="margin:0 0 6px;font:700 16px/1.3 Arial,sans-serif;color:#92400e;">Điều cần theo dõi trong phiên</h2>
-        <ul style="margin:0;padding-left:18px;font:13px/1.6 Arial,sans-serif;color:#78350f;">
-          {% for item in narrative.watch_items %}<li>{{ item }}</li>{% endfor %}
+      <section style="margin-bottom:26px;padding:15px 18px;background:#fef8ec;border-radius:12px;">
+        <h2 style="margin:0 0 6px;font:700 16px/1.3 Arial,sans-serif;color:#8a5315;">Điều cần để ý trong phiên</h2>
+        <ul style="margin:0;padding-left:18px;font:14px/1.6 Arial,sans-serif;color:#5e3c14;">
+          {% for item in narrative.watch_items %}<li style="margin-bottom:3px;">{{ item }}</li>{% endfor %}
         </ul>
       </section>
       {% endif %}
 
       {% if company_context.values()|select|list %}
-      <section style="margin-bottom:22px;padding:16px;background:#ffffff;border:1px solid #dbe5df;border-radius:12px;">
-        <h2 style="margin:0 0 10px;font:700 18px/1.3 Arial,sans-serif;color:#0f3a2a;">Hoạt động doanh nghiệp đáng chú ý</h2>
+      <section style="margin-bottom:26px;padding-top:22px;border-top:1px solid #ece6dc;">
+        <h2 style="margin:0 0 10px;font:700 19px/1.3 Arial,sans-serif;color:#16271f;">Hoạt động doanh nghiệp đáng chú ý</h2>
         {% for symbol, items in company_context.items() if items %}
-        <div style="margin-bottom:8px;">
-          <span style="display:inline-block;padding:2px 8px;border-radius:5px;background:#0f3a2a;color:#ffffff;font:700 12px Arial,sans-serif;margin-bottom:4px;">{{ symbol }}</span>
-          <ul style="margin:4px 0 0;padding-left:18px;font:13px/1.55 Arial,sans-serif;color:#334155;">
+        <div style="margin-bottom:10px;">
+          <strong style="font:14px Arial,sans-serif;color:#16271f;">{{ symbol }}</strong>
+          <ul style="margin:4px 0 0;padding-left:18px;font:13px/1.55 Arial,sans-serif;color:#415249;">
             {% for item in items %}
-            <li><a href="{{ item.url|safe_url }}" style="color:#14532d;text-decoration:none;">{{ item.title }}</a> · <span style="color:#64748b;">{{ item.source }}</span></li>
+            <li><a href="{{ item.url|safe_url }}" style="color:#1f6f50;text-decoration:none;">{{ item.title }}</a> · {{ item.source }}</li>
             {% endfor %}
           </ul>
         </div>
@@ -272,154 +250,132 @@
       </section>
       {% endif %}
 
-      <!-- DETAILED COMPANY CARDS WITH MINI VISUAL METRIC BARS -->
+      <!-- DETAILED COMPANY PROFILES -->
       {% if candidates %}
-      <h2 style="margin:24px 0 12px;font:700 19px/1.3 Arial,sans-serif;color:#0f3a2a;">Phân tích chi tiết từng mã</h2>
+      <section style="padding-top:22px;border-top:1px solid #ece6dc;">
+        <h2 style="margin:0 0 14px;font:700 20px/1.3 Arial,sans-serif;color:#16271f;">Góc nhìn chi tiết từng mã</h2>
         {% for result in candidates %}
         {% set r = ratings[result.snapshot.symbol] %}
         {% set ms_map = metric_scores_by_symbol[result.snapshot.symbol] %}
         {% set company = narratives.get(result.snapshot.symbol) %}
-        <section style="margin-bottom:18px;padding:16px;background:#ffffff;border:1px solid #d5e0da;border-top:4px solid {{ r.bar }};border-radius:10px;">
+        <article style="margin-bottom:22px;padding:18px;background:#faf8f4;border-radius:14px;border:1px solid #ece6dc;">
           <table role="presentation" style="width:100%;border-collapse:collapse;">
             <tr>
-              <td style="vertical-align:top;">
-                <span style="font:700 22px Arial,sans-serif;color:#0f3a2a;">{{ result.snapshot.symbol }}</span>
-                <span style="display:inline-block;margin-left:6px;padding:2px 8px;border-radius:99px;background:{{ r.bg }};color:{{ r.fg }};font:700 11px Arial,sans-serif;vertical-align:middle;">{{ r.label }}</span>
-                <div style="margin-top:3px;font:13px Arial,sans-serif;color:#526058;">
+              <td>
+                <span style="font:700 21px Arial,sans-serif;color:#16271f;">{{ result.snapshot.symbol }}</span>
+                <span style="margin-left:8px;font:600 13px Arial,sans-serif;color:{{ r.fg }};">{{ r.label }}</span>
+                <div style="margin-top:2px;font:13px Arial,sans-serif;color:#5c6c63;">
                   {{ result.snapshot.company_name }}
                   {% if sector_by_symbol.get(result.snapshot.symbol) %}· {{ sector_by_symbol.get(result.snapshot.symbol)|sector_label }}{% endif %}
-                  · Kỳ {{ result.snapshot.as_of }}
+                  · {{ result.snapshot.as_of }}
                 </div>
               </td>
               <td style="text-align:right;vertical-align:top;white-space:nowrap;">
-                <div style="font:700 24px/1 Arial,sans-serif;color:{{ r.fg }};">{{ '%.1f'|format(result.total_score) }}</div>
-                <div style="margin-top:2px;font:11px Arial,sans-serif;color:#64748b;">điểm · phủ {{ '%.0f'|format(result.coverage * 100) }}%</div>
+                <div style="font:700 22px/1 Arial,sans-serif;color:{{ r.fg }};">{{ '%.1f'|format(result.total_score) }}</div>
+                <div style="margin-top:3px;font:12px Arial,sans-serif;color:#66756d;">điểm · phủ {{ '%.0f'|format(result.coverage * 100) }}%</div>
               </td>
             </tr>
           </table>
 
           {% if result.snapshot.latest_price is not none %}
-          <div style="margin:10px 0 12px;padding:8px 11px;background:#f8faf9;border-radius:7px;font:13px Arial,sans-serif;color:#334155;">
-            <strong>Giá gần nhất:</strong> {{ result.snapshot.latest_price|price }}
+          <p style="margin:10px 0 12px;font:13px Arial,sans-serif;color:#334239;">
+            Giá gần nhất: <strong>{{ result.snapshot.latest_price|price }}</strong>
             {% if result.snapshot.price_change_percent is not none %}
-            · <span style="font-weight:700;color:{% if result.snapshot.price_change_percent > 0 %}#15803d{% elif result.snapshot.price_change_percent < 0 %}#b91c1c{% else %}#64748b{% endif %};">{{ '%+.1f%%'|format(result.snapshot.price_change_percent * 100) }}</span> so với phiên trước
+            <span style="color:{% if result.snapshot.price_change_percent > 0 %}#1f6f50{% elif result.snapshot.price_change_percent < 0 %}#b84a46{% else %}#5b6b62{% endif %};font-weight:600;">({{ '%+.1f%%'|format(result.snapshot.price_change_percent * 100) }})</span>
             {% endif %}
-          </div>
+          </p>
           {% endif %}
 
-          <!-- VISUAL METRIC SCORECARD -->
-          <table role="presentation" style="width:100%;margin:10px 0 14px;border-collapse:collapse;font:12px Arial,sans-serif;">
+          <!-- COMPACT METRIC BARS -->
+          <table role="presentation" style="width:100%;margin:8px 0 14px;border-collapse:collapse;font:12px Arial,sans-serif;">
             {% for name, value in result.snapshot.metrics.items() if value is not none %}
             {% set bar_score = ms_map.get(name) %}
             <tr>
-              <td style="padding:5px 6px 5px 0;color:#475569;width:44%;border-bottom:1px solid #f1f5f9;">{{ name|metric_label }}</td>
-              <td style="padding:5px 8px;width:34%;border-bottom:1px solid #f1f5f9;">
+              <td style="padding:5px 6px 5px 0;color:#4f5f56;width:46%;">{{ name|metric_label }}</td>
+              <td style="padding:5px 6px;width:32%;">
                 {% if bar_score is not none %}
-                <table role="presentation" style="width:100%;border-collapse:collapse;background:#eef2ef;border-radius:99px;overflow:hidden;">
+                <table role="presentation" style="width:100%;border-collapse:collapse;background:#e8e2d8;border-radius:99px;overflow:hidden;">
                   <tr>
-                    <td style="width:{{ '%.0f'|format(bar_score) }}%;height:7px;background:{{ bar_score|score_bar_color }};font-size:1px;line-height:1px;border-radius:99px;">&nbsp;</td>
-                    <td style="height:7px;font-size:1px;line-height:1px;">&nbsp;</td>
+                    <td style="width:{{ '%.0f'|format(bar_score) }}%;height:6px;background:{{ bar_score|score_bar_color }};font-size:1px;line-height:1px;">&nbsp;</td>
+                    <td style="height:6px;font-size:1px;line-height:1px;">&nbsp;</td>
                   </tr>
                 </table>
                 {% endif %}
               </td>
-              <td style="padding:5px 0 5px 6px;text-align:right;font-weight:700;color:#0f172a;width:22%;border-bottom:1px solid #f1f5f9;white-space:nowrap;">{{ value|metric(name) }}</td>
+              <td style="padding:5px 0 5px 6px;text-align:right;font-weight:600;color:#16271f;width:22%;white-space:nowrap;">{{ value|metric(name) }}</td>
             </tr>
             {% endfor %}
           </table>
 
           {% if company %}
           {% if company.business_summary %}
-          <p style="margin:8px 0;font:13px/1.55 Arial,sans-serif;color:#334155;"><strong>Doanh nghiệp làm gì:</strong> {{ company.business_summary }}</p>
+          <p style="margin:8px 0;font:13px/1.6 Arial,sans-serif;color:#334239;"><strong>Công ty làm gì:</strong> {{ company.business_summary }}</p>
           {% endif %}
-          <p style="margin:8px 0;font:14px/1.6 Arial,sans-serif;color:#0f172a;"><strong>Luận điểm:</strong> {{ company.thesis }}</p>
-          {% if company.financial_change %}
-          <p style="margin:8px 0;font:13px/1.55 Arial,sans-serif;color:#334155;"><strong>Thay đổi tài chính:</strong> {{ company.financial_change }}</p>
-          {% endif %}
+          <p style="margin:8px 0;font:14px/1.6 Arial,sans-serif;color:#16271f;"><strong>Điểm cốt lõi:</strong> {{ company.thesis }}</p>
           {% if company.plain_language_explanation %}
-          <div style="margin:10px 0;padding:10px 12px;background:#f0fdf4;border-radius:8px;font:13px/1.55 Arial,sans-serif;color:#14532d;">
+          <p style="margin:10px 0;padding:10px 12px;background:#ffffff;border-radius:9px;font:13px/1.6 Arial,sans-serif;color:#234435;">
             <strong>Hiểu đơn giản:</strong> {{ company.plain_language_explanation }}
-          </div>
-          {% endif %}
-          {% if company.positives %}
-          <div style="margin:8px 0;padding:9px 12px;background:#f7fee7;border-left:3px solid #16a34a;border-radius:5px;font:13px/1.55 Arial,sans-serif;color:#1e3a28;">
-            <strong>Điểm mạnh:</strong> {{ company.positives|join('; ') }}
-          </div>
-          {% endif %}
-          {% if company.risks %}
-          <div style="margin:8px 0;padding:9px 12px;background:#fffbeb;border-left:3px solid #d97706;border-radius:5px;font:13px/1.55 Arial,sans-serif;color:#78350f;">
-            <strong>Rủi ro cần để ý:</strong> {{ company.risks|join('; ') }}
-          </div>
-          {% endif %}
-          {% if company.recent_operations %}
-          <p style="margin:8px 0;font:13px/1.55 Arial,sans-serif;color:#334155;"><strong>Hoạt động gần đây:</strong> {{ company.recent_operations|join('; ') }}</p>
-          {% endif %}
-          {% if company.watch_items %}
-          <p style="margin:8px 0;font:13px/1.55 Arial,sans-serif;color:#334155;"><strong>Cần theo dõi:</strong> {{ company.watch_items|join('; ') }}</p>
-          {% endif %}
-          {% if company.outside_context %}
-          <p style="margin:8px 0;font:13px/1.55 Arial,sans-serif;color:#334155;"><strong>Ngoài các con số:</strong> {{ company.outside_context }}
-            {% for source_id in company.source_ids %}
-              {% set source = context_sources.get(source_id) %}
-              {% if source %}<a href="{{ source.url|safe_url }}" style="color:#15803d;">{{ source.title }}</a>{% endif %}
-            {% endfor %}
           </p>
           {% endif %}
-          {% if company.data_quality %}
-          <div style="margin-top:8px;font:11px/1.5 Arial,sans-serif;color:#92400e;"><strong>Chất lượng dữ liệu:</strong> {{ company.data_quality }}</div>
+          {% if company.positives %}
+          <p style="margin:8px 0;font:13px/1.6 Arial,sans-serif;color:#1f513b;"><strong>Điểm cộng:</strong> {{ company.positives|join('; ') }}</p>
+          {% endif %}
+          {% if company.risks %}
+          <p style="margin:8px 0;font:13px/1.6 Arial,sans-serif;color:#8a5315;"><strong>Cần lưu ý:</strong> {{ company.risks|join('; ') }}</p>
+          {% endif %}
+          {% if company.recent_operations %}
+          <p style="margin:8px 0;font:13px/1.6 Arial,sans-serif;color:#334239;"><strong>Cập nhật mới:</strong> {{ company.recent_operations|join('; ') }}</p>
+          {% endif %}
+          {% if company.outside_context %}
+          <p style="margin:8px 0;font:13px/1.6 Arial,sans-serif;color:#334239;">{{ company.outside_context }}
+            {% for source_id in company.source_ids %}
+              {% set source = context_sources.get(source_id) %}
+              {% if source %}<a href="{{ source.url|safe_url }}" style="color:#1f6f50;">{{ source.title }}</a>{% endif %}
+            {% endfor %}
+          </p>
           {% endif %}
           {% endif %}
 
           {% if result.snapshot.news %}
-          <div style="margin-top:10px;padding-top:8px;border-top:1px dashed #e2e8f0;">
-            <strong style="font:12px Arial,sans-serif;color:#475569;">Tin gần đây</strong>
-            <ul style="margin:5px 0 0;padding-left:18px;font:12px/1.55 Arial,sans-serif;color:#475569;">
-              {% for item in result.snapshot.news %}
-              <li>{{ item.title }}{% if item.published_at %} · {{ item.published_at }}{% endif %}</li>
-              {% endfor %}
-            </ul>
-          </div>
+          <ul style="margin:10px 0 0;padding-left:18px;font:12px/1.55 Arial,sans-serif;color:#5c6c63;">
+            {% for item in result.snapshot.news %}
+            <li>{{ item.title }}{% if item.published_at %} · {{ item.published_at }}{% endif %}</li>
+            {% endfor %}
+          </ul>
           {% endif %}
-
-          {% for warning in result.snapshot.warnings %}
-          {% if warning not in (company.risks|join('; ') if company else '') %}
-          <div style="margin-top:6px;font:11px/1.4 Arial,sans-serif;color:#92400e;">{{ warning }}</div>
-          {% endif %}
-          {% endfor %}
-        </section>
+        </article>
         {% endfor %}
+      </section>
       {% else %}
-      <div style="padding:18px;background:#f8fafc;border-radius:10px;font:14px/1.5 Arial,sans-serif;color:#475569;">Hôm nay không có mã nào có đủ dữ liệu thực để phân tích.</div>
+      <p style="padding:16px;background:#faf8f4;border-radius:10px;font:14px/1.5 Arial,sans-serif;color:#5c6c63;">Hôm nay chưa có mã nào đủ dữ liệu để phân tích.</p>
       {% endif %}
 
       <!-- GLOSSARY -->
       {% if narrative.glossary %}
-      <section style="margin-top:22px;padding:16px;background:#f8faf9;border:1px solid #dbe5df;border-radius:12px;">
-        <h2 style="margin:0 0 10px;font:700 17px/1.3 Arial,sans-serif;color:#0f3a2a;">Từ điển nhanh cho người mới</h2>
+      <section style="margin-top:24px;padding-top:20px;border-top:1px solid #ece6dc;">
+        <h2 style="margin:0 0 10px;font:700 17px/1.3 Arial,sans-serif;color:#16271f;">Từ điển nhanh</h2>
         {% for item in narrative.glossary %}
-        <div style="padding:6px 0;border-bottom:1px solid #e7eeea;font:13px/1.5 Arial,sans-serif;">
-          <strong style="color:#0f3a2a;">{{ item.term }}:</strong> <span style="color:#334155;">{{ item.explanation }}</span>
-        </div>
+        <p style="margin:0 0 6px;font:13px/1.55 Arial,sans-serif;color:#415249;">
+          <strong style="color:#16271f;">{{ item.term }}:</strong> {{ item.explanation }}
+        </p>
         {% endfor %}
       </section>
       {% endif %}
 
-      <!-- COLLAPSED TECHNICAL DETAILS -->
+      <!-- COLLAPSED TECHNICAL STATUS -->
       {% if collection_errors or context.errors %}
-      <section style="margin-top:18px;padding:12px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">
+      <section style="margin-top:20px;padding-top:14px;border-top:1px solid #ece6dc;">
         <details>
-          <summary style="cursor:pointer;font:700 12px Arial,sans-serif;color:#64748b;">
-            Trạng thái nguồn dữ liệu ({{ (collection_errors|length) + (context.errors|length) }} ghi chú kỹ thuật)
+          <summary style="cursor:pointer;font:12px Arial,sans-serif;color:#7a8980;">
+            Ghi chú kỹ thuật nguồn dữ liệu ({{ (collection_errors|length) + (context.errors|length) }})
           </summary>
           {% if collection_errors %}
-          <div style="margin-top:8px;font:700 12px Arial,sans-serif;color:#475569;">Nguồn tài chính</div>
-          <ul style="margin:4px 0 0;padding-left:18px;font:11px/1.5 Consolas,monospace;color:#7f1d1d;">
+          <ul style="margin:6px 0 0;padding-left:18px;font:11px/1.5 Consolas,monospace;color:#7f1d1d;">
             {% for error in collection_errors %}<li>{{ error }}</li>{% endfor %}
           </ul>
           {% endif %}
           {% if context.errors %}
-          <div style="margin-top:8px;font:700 12px Arial,sans-serif;color:#475569;">Nguồn tin tức &amp; bối cảnh</div>
-          <ul style="margin:4px 0 0;padding-left:18px;font:11px/1.5 Consolas,monospace;color:#7f1d1d;">
+          <ul style="margin:6px 0 0;padding-left:18px;font:11px/1.5 Consolas,monospace;color:#7f1d1d;">
             {% for error in context.errors %}<li>{{ error }}</li>{% endfor %}
           </ul>
           {% endif %}
@@ -428,9 +384,9 @@
       {% endif %}
     </main>
 
-    <footer style="padding:18px 22px;background:#f1f5f3;font:12px/1.55 Arial,sans-serif;color:#526058;">
-      Dữ liệu tổng hợp từ nguồn công khai (KBS &amp; RSS báo chí) và có thể thiếu, chậm hoặc sai lệch.
-      Báo cáo phục vụ nghiên cứu cá nhân, không phải khuyến nghị đầu tư hay cam kết lợi nhuận.
+    <footer style="padding:18px 24px;background:#faf8f4;border-top:1px solid #ece6dc;font:12px/1.55 Arial,sans-serif;color:#66756d;">
+      Dữ liệu tổng hợp từ nguồn công khai (KBS &amp; RSS báo chí), có thể chậm hoặc sai lệch.
+      Bản tin chỉ phục vụ mục đích nghiên cứu cá nhân, không phải khuyến nghị đầu tư hay cam kết lợi nhuận.
     </footer>
   </div>
 </body>
