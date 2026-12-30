@@ -163,6 +163,11 @@ def _source_ids(value: Any, allowed: set[str]) -> tuple[str, ...]:
 
 OPENROUTER_CHAT_URL = "https://openrouter.ai/api/v1/chat/completions"
 DEFAULT_OPENROUTER_MODEL = "openrouter/free"
+DEFAULT_OPENROUTER_MODELS = (
+    "google/gemma-4-31b-it:free",
+    "google/gemma-4-26b-a4b-it:free",
+    DEFAULT_OPENROUTER_MODEL,
+)
 
 
 def _extract_json_object(raw_text: str) -> dict[str, Any]:
@@ -321,7 +326,8 @@ class GeminiSummarizer:
         retry_delay_seconds: float = 5.0,
         sleeper: Callable[[float], None] = time.sleep,
         openrouter_api_key: str | None = None,
-        openrouter_model: str = DEFAULT_OPENROUTER_MODEL,
+        openrouter_model: str | None = None,
+        openrouter_models: tuple[str, ...] = DEFAULT_OPENROUTER_MODELS,
         openrouter_requester: Any = requests.post,
         openrouter_timeout_seconds: float = 60.0,
     ) -> None:
@@ -337,7 +343,8 @@ class GeminiSummarizer:
         self.retry_delay_seconds = retry_delay_seconds
         self._sleeper = sleeper
         self.openrouter_api_key = openrouter_api_key or None
-        self.openrouter_model = openrouter_model
+        self.openrouter_model = openrouter_model or openrouter_models[0]
+        self.openrouter_models = (openrouter_model,) if openrouter_model else openrouter_models
         self._openrouter_requester = openrouter_requester
         self.openrouter_timeout_seconds = openrouter_timeout_seconds
 
@@ -365,7 +372,7 @@ class GeminiSummarizer:
                 self._sleeper(self.retry_delay_seconds * (2 ** (attempt - 1)))
         raise last_exc  # pragma: no cover
 
-    def _call_openrouter(self, prompt: str) -> tuple[dict[str, Any], str]:
+    def _call_openrouter_model(self, prompt: str, model: str) -> tuple[dict[str, Any], str]:
         response = self._openrouter_requester(
             OPENROUTER_CHAT_URL,
             headers={
@@ -373,9 +380,9 @@ class GeminiSummarizer:
                 "Content-Type": "application/json",
             },
             json={
-                "model": self.openrouter_model,
+                "model": model,
                 "messages": [{"role": "user", "content": prompt}],
-                "response_format": {"type": "json_object"},
+                "max_tokens": 4096,
             },
             timeout=self.openrouter_timeout_seconds,
         )
@@ -384,11 +391,21 @@ class GeminiSummarizer:
         choices = data.get("choices") or []
         if not choices or not isinstance(choices[0], dict):
             raise ValueError("OpenRouter response has no choices")
-        content = (choices[0].get("message") or {}).get("content")
+        message = choices[0].get("message") or {}
+        content = message.get("content")
         if not isinstance(content, str) or not content.strip():
             raise ValueError("OpenRouter response content is empty")
-        used_model = str(data.get("model") or self.openrouter_model)
+        used_model = str(data.get("model") or model)
         return _extract_json_object(content), used_model
+
+    def _call_openrouter(self, prompt: str) -> tuple[dict[str, Any], str]:
+        errors: list[str] = []
+        for model in self.openrouter_models:
+            try:
+                return self._call_openrouter_model(prompt, model)
+            except Exception as exc:
+                errors.append(f"{model}: {type(exc).__name__}: {exc}")
+        raise RuntimeError("; ".join(errors) or "no OpenRouter models configured")
 
     def summarize(
         self,

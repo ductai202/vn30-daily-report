@@ -280,7 +280,7 @@ def test_gemini_summarizer_falls_back_to_openrouter_free_model() -> None:
     ).summarize([ScoreResult(snapshot, 75.0, 0.8)])
 
     assert captured["headers"]["Authorization"] == "Bearer or-test-key"
-    assert captured["json"]["model"] == "openrouter/free"
+    assert captured["json"]["model"] == "google/gemma-4-31b-it:free"
     assert narrative.overview == "Phân tích từ OpenRouter."
     assert narrative.companies[0].symbol == "FPT"
     assert narrative.warning is not None
