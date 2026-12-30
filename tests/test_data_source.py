@@ -380,7 +380,11 @@ def test_vnstock_source_collects_corporate_context_only_for_requested_symbols() 
             assert symbol == "FPT"
             return Company()
 
-    source = VnstockDataSource(reference=Reference(), fundamental=object())
+    source = VnstockDataSource(
+        reference=Reference(),
+        fundamental=object(),
+        now=lambda: datetime(2026, 8, 18, 3, tzinfo=UTC),
+    )
 
     context = source.collect_context(companies=(("FPT", "FPT Corporation"),))
 

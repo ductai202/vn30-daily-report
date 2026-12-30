@@ -254,9 +254,16 @@ def build_snapshot(
     current_assets = _latest(balance, "current_assets", "short_term_assets")
     current_liabilities = _latest(balance, "current_liabilities", "short_term_liabilities")
 
+    revenue_growth = _growth(income, "revenue", "operating_income", "net_revenue")
+    if revenue_growth is None:
+        revenue_growth = _percentage_points(_latest(ratios, "revenue_growth_yoy"))
+    profit_growth = _growth(income, "net_profit", "net_profit_after_tax")
+    if profit_growth is None:
+        profit_growth = _percentage_points(_latest(ratios, "profit_growth_yoy"))
+
     metrics: dict[str, float | None] = {
-        "revenue_growth": _growth(income, "revenue", "operating_income", "net_revenue"),
-        "profit_growth": _growth(income, "net_profit", "net_profit_after_tax"),
+        "revenue_growth": revenue_growth,
+        "profit_growth": profit_growth,
         "roe": _percentage_points(_latest(ratios, "roe")),
         "net_margin": _percentage_points(_latest(ratios, "net_margin", "net_profit_margin"))
         or _ratio(net_profit, revenue),
@@ -327,14 +334,14 @@ class VnstockDataSource:
     ) -> None:
         use_production_clients = reference is None and fundamental is None
         if reference is None or fundamental is None:
-            from vnstock import Fundamental, Reference
+            from vn30_report.kbs_client import KbsFundamental, KbsReference
 
-            reference = reference or Reference()
-            fundamental = fundamental or Fundamental()
+            reference = reference or KbsReference()
+            fundamental = fundamental or KbsFundamental()
         if market is None and use_production_clients:
-            from vnstock import Market
+            from vn30_report.kbs_client import KbsMarket
 
-            market = Market()
+            market = KbsMarket()
         self.reference = reference
         self.fundamental = fundamental
         self.market = market

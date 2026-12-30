@@ -21,10 +21,9 @@ from vn30_report.resilience import KbsHealthProbe
 from vn30_report.settings import load_settings
 
 
-def _setup_vnstock_key(api_key: str) -> None:
-    from vnai import setup_api_key
-
-    setup_api_key(api_key)
+def _setup_vnstock_key(_api_key: str) -> None:
+    """No-op after migrating off PyPI vnstock/vnai to direct KBS HTTP calls."""
+    return None
 
 
 def _parser() -> argparse.ArgumentParser:
